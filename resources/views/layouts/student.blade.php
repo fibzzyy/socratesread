@@ -29,7 +29,7 @@
         $isReadingIndex = request()->routeIs('reading') && ! request()->route('document');
         $isProgressOverview = request()->routeIs('progress') && ! request()->query('classroom');
         $currentAuthUser = auth()->user();
-        $studentSummary = ($currentAuthUser && $currentAuthUser->role === 'student')
+        $studentSummary = ($isReadingIndex && $currentAuthUser && $currentAuthUser->role === 'student')
             ? rescue(fn () => app(\App\Services\GamificationService::class)->summary($currentAuthUser), ['xp' => 0, 'current_streak' => 0], false)
             : ['xp' => 0, 'current_streak' => 0];
         $headerXp = $studentSummary['xp'] ?? 0;

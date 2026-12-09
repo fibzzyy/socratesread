@@ -7,6 +7,7 @@ use App\Mail\VerifyEmailOtpMail;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Hash;
@@ -17,10 +18,13 @@ use Illuminate\View\View;
 
 class AuthenticatedSessionController extends Controller
 {
-    public function create(): View|RedirectResponse
+    public function create(): Response|RedirectResponse
     {
         if (! auth()->check()) {
-            return view('auth.login');
+            return response()
+                ->view('auth.login')
+                ->header('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0')
+                ->header('Pragma', 'no-cache');
         }
 
         return redirect()->route(auth()->user()->role === 'teacher' ? 'teacher.dashboard' : 'dashboard');
@@ -87,12 +91,14 @@ class AuthenticatedSessionController extends Controller
         ]);
 
         $role = $validated['role'];
-        $currentYear = (int) date('Y');
+        $email = (string) config("auth.demo_accounts.{$role}", $role === 'teacher' ? 'guru.demo@socratesread.id' : 'siswa.demo@socratesread.id');
 
-        $demoProfiles = [
-            'teacher' => [
-                'email' => (string) config('auth.demo_accounts.teacher', 'guru.demo@socratesread.id'),
-                'attributes' => [
+        $user = User::where('email', $email)->first();
+
+        if (! $user) {
+            $currentYear = (int) date('Y');
+            $attributes = $role === 'teacher'
+                ? [
                     'name' => 'Budi Raharjo, M.Pd.',
                     'password' => Hash::make('password123'),
                     'role' => 'teacher',
@@ -101,11 +107,8 @@ class AuthenticatedSessionController extends Controller
                     'teacher_identifier_type' => 'nuptk',
                     'nisn' => null,
                     'email_verified_at' => now(),
-                ],
-            ],
-            'student' => [
-                'email' => (string) config('auth.demo_accounts.student', 'siswa.demo@socratesread.id'),
-                'attributes' => [
+                ]
+                : [
                     'name' => 'Aulia Pratama',
                     'password' => Hash::make('password123'),
                     'role' => 'student',
@@ -116,16 +119,13 @@ class AuthenticatedSessionController extends Controller
                     'enrollment_year' => $currentYear,
                     'graduation_year' => $currentYear + 2,
                     'email_verified_at' => now(),
-                ],
-            ],
-        ];
+                ];
 
-        $profile = $demoProfiles[$role];
-
-        $user = User::firstOrCreate(
-            ['email' => $profile['email']],
-            $profile['attributes']
-        );
+            $user = User::firstOrCreate(
+                ['email' => $email],
+                $attributes
+            );
+        }
 
         if ($user->email_verified_at === null) {
             $user->update(['email_verified_at' => now()]);

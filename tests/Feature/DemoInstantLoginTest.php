@@ -7,6 +7,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\RateLimiter;
 use Tests\TestCase;
 
 class DemoInstantLoginTest extends TestCase
@@ -161,5 +162,54 @@ class DemoInstantLoginTest extends TestCase
         $this->assertTrue(User::isDemoEmail('siswa.demo@socratesread.id'));
         $this->assertFalse(User::isDemoEmail('regular@socratesread.id'));
         $this->assertFalse(User::isDemoEmail(null));
+    }
+
+    public function test_login_page_sends_no_store_cache_headers(): void
+    {
+        $response = $this->get(route('login'));
+
+        $response->assertOk();
+        $cacheControl = (string) $response->headers->get('Cache-Control');
+        $this->assertStringContainsString('no-store', $cacheControl);
+    }
+
+    public function test_demo_login_rate_limit_redirects_gracefully_to_login(): void
+    {
+        config(['auth.demo_instant_login' => true]);
+
+        $key = md5('demo-login'.'demo-login:127.0.0.1');
+        RateLimiter::clear($key);
+        for ($i = 0; $i < 60; $i++) {
+            RateLimiter::hit($key, 60);
+        }
+
+        $response = $this->post(route('login.demo'), ['role' => 'student']);
+
+        $response->assertRedirect(route('login'))
+            ->assertSessionHasErrors('email');
+
+        RateLimiter::clear($key);
+    }
+
+    public function test_csrf_token_mismatch_on_demo_login_recovers_gracefully(): void
+    {
+        config(['auth.demo_instant_login' => true]);
+
+        $this->get(route('login'))->assertOk();
+
+        $originalEnv = $this->app['env'];
+        $this->app['env'] = 'local';
+
+        try {
+            $response = $this->post(route('login.demo'), [
+                '_token' => 'invalid-stale-csrf-token',
+                'role' => 'student',
+            ]);
+        } finally {
+            $this->app['env'] = $originalEnv;
+        }
+
+        $response->assertRedirect(route('login'))
+            ->assertSessionHas('notice');
     }
 }

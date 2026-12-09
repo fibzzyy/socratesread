@@ -128,6 +128,23 @@ class AppServiceProvider extends ServiceProvider
             ];
         });
 
+        RateLimiter::for('demo-login', function (Request $request) {
+            return Limit::perMinute(60)
+                ->by('demo-login:'.$request->ip())
+                ->response(function (Request $request, array $headers) {
+                    $retryAfter = (int) ($headers['Retry-After'] ?? 60);
+                    $message = "Terlalu banyak percobaan masuk demo. Silakan tunggu {$retryAfter} detik lalu coba lagi.";
+
+                    if ($request->expectsJson()) {
+                        return response()->json(['message' => $message], 429, $headers);
+                    }
+
+                    return redirect()
+                        ->route('login')
+                        ->withErrors(['email' => $message]);
+                });
+        });
+
         RateLimiter::for('ai-teacher-diagnostics', function (Request $request) use ($keyFor, $jsonOrStandard429) {
             $key = $keyFor($request);
 

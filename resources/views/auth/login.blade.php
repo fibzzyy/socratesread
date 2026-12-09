@@ -349,7 +349,7 @@
                         </div>
 
                         <div class="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                            <form method="POST" action="{{ route('login.demo') }}">
+                            <form method="POST" action="{{ route('login.demo') }}" data-demo-login-form>
                                 @csrf
                                 <input type="hidden" name="role" value="student">
                                 <button
@@ -360,13 +360,13 @@
                                         <span class="sr-field-icon text-[18px]" aria-hidden="true">school</span>
                                     </span>
                                     <span class="min-w-0">
-                                        <span class="block truncate text-xs font-semibold text-slate-800 group-hover:text-blue-700">Siswa Demo</span>
+                                        <span class="block truncate text-xs font-semibold text-slate-800 group-hover:text-blue-700" data-demo-label>Siswa Demo</span>
                                         <span class="block truncate text-[11px] text-slate-500">Aulia Pratama</span>
                                     </span>
                                 </button>
                             </form>
 
-                            <form method="POST" action="{{ route('login.demo') }}">
+                            <form method="POST" action="{{ route('login.demo') }}" data-demo-login-form>
                                 @csrf
                                 <input type="hidden" name="role" value="teacher">
                                 <button
@@ -377,7 +377,7 @@
                                         <span class="sr-field-icon text-[18px]" aria-hidden="true">badge</span>
                                     </span>
                                     <span class="min-w-0">
-                                        <span class="block truncate text-xs font-semibold text-slate-800 group-hover:text-blue-700">Guru Demo</span>
+                                        <span class="block truncate text-xs font-semibold text-slate-800 group-hover:text-blue-700" data-demo-label>Guru Demo</span>
                                         <span class="block truncate text-[11px] text-slate-500">Budi Raharjo, M.Pd.</span>
                                     </span>
                                 </button>
@@ -413,6 +413,46 @@
                 const closedIcon = toggle.querySelector('.eye-closed');
                 if (openIcon) openIcon.classList.toggle('hidden', shown);
                 if (closedIcon) closedIcon.classList.toggle('hidden', !shown);
+            });
+
+            const forms = Array.from(document.querySelectorAll('#loginForm, [data-demo-login-form]'));
+            let isSubmitting = false;
+
+            const lockForms = (activeForm) => {
+                forms.forEach((form) => {
+                    const submitBtn = form.querySelector('button[type="submit"]');
+                    if (!submitBtn) return;
+                    submitBtn.disabled = true;
+                    submitBtn.setAttribute('aria-busy', 'true');
+                    submitBtn.classList.add('opacity-60', 'pointer-events-none');
+
+                    if (form === activeForm) {
+                        const demoLabel = submitBtn.querySelector('[data-demo-label]');
+                        if (demoLabel) {
+                            demoLabel.textContent = 'Memproses...';
+                        } else {
+                            submitBtn.textContent = 'Memproses...';
+                        }
+                    }
+                });
+            };
+
+            forms.forEach((form) => {
+                form.addEventListener('submit', (e) => {
+                    if (isSubmitting) {
+                        e.preventDefault();
+                        return;
+                    }
+                    if (!form.checkValidity()) return;
+                    isSubmitting = true;
+                    lockForms(form);
+                });
+            });
+
+            window.addEventListener('pageshow', (event) => {
+                if (event.persisted) {
+                    window.location.reload();
+                }
             });
         })();
     </script>
