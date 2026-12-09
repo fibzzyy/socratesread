@@ -21,6 +21,8 @@ class StudentTeacherChallengeController extends Controller
 {
     public function show(Document $document, TeacherChallengeScoringService $scoring): View|RedirectResponse
     {
+        abort_unless($document->isAvailableForStudents(), 404);
+
         $challenges = $document->teacherChallenges()->orderBy('sequence')->get();
 
         $user = auth()->user();
@@ -69,9 +71,17 @@ class StudentTeacherChallengeController extends Controller
         AnswerHighlightService $highlightService,
         TeacherChallengeScoringService $scoring
     ): JsonResponse {
+        if (! $document->isAvailableForStudents()) {
+            if ($request->wantsJson() || $request->expectsJson()) {
+                return response()->json(['message' => 'Materi atau tantangan belum tersedia.'], 404);
+            }
+
+            abort(404);
+        }
+
         $validated = $request->validate([
             'challenge_id' => ['required', 'integer'],
-            'answer' => ['nullable', 'string', 'max:10000'],
+            'answer' => ['nullable', 'string', 'max:' . (int) config('ai.limits.essay_max_characters', 2500)],
         ]);
 
         $user = $request->user();
@@ -151,6 +161,14 @@ class StudentTeacherChallengeController extends Controller
         AnswerHighlightService $highlightService,
         TeacherChallengeScoringService $scoring
     ): JsonResponse|RedirectResponse {
+        if (! $document->isAvailableForStudents()) {
+            if ($request->wantsJson() || $request->expectsJson()) {
+                return response()->json(['message' => 'Materi atau tantangan belum tersedia.'], 404);
+            }
+
+            abort(404);
+        }
+
         $challenges = $document->teacherChallenges()->orderBy('sequence')->get();
 
         if ($challenges->isEmpty()) {
@@ -190,6 +208,7 @@ class StudentTeacherChallengeController extends Controller
 
         $answersBreakdown = [];
         $totalEarnedScore = 0.0;
+        $maxEssayChars = max(1, (int) config('ai.limits.essay_max_characters', 2500));
 
         foreach ($challenges as $challenge) {
             if (isset($existingDraftAnswers[$challenge->id]) && is_array($existingDraftAnswers[$challenge->id])) {
@@ -199,7 +218,7 @@ class StudentTeacherChallengeController extends Controller
                 continue;
             }
 
-            $rawAnswer = trim((string) ($submittedAnswers[$challenge->id] ?? ''));
+            $rawAnswer = mb_substr(trim((string) ($submittedAnswers[$challenge->id] ?? '')), 0, $maxEssayChars);
             $entry = $this->evaluateSingleChallenge(
                 $challenge,
                 $rawAnswer,

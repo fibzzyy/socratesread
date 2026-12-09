@@ -4,6 +4,7 @@ namespace App\Services\AI;
 
 use App\Models\Document;
 use App\Models\TeacherChallenge;
+use App\Services\AI\CascadeLanguageModelProvider;
 use App\Services\AI\Contracts\LanguageModel;
 use App\Services\Evaluation\Layers\SemanticSimilarityEvaluator;
 use App\Services\ReadingMaterialFormatter;
@@ -22,6 +23,13 @@ class DocumentAiProcessor
     ) {
         $this->formatter = $formatter ?? new ReadingMaterialFormatter();
         $this->similarity = $similarity ?? new SemanticSimilarityEvaluator();
+    }
+
+    public function getLastUsedProvider(): ?string
+    {
+        return $this->languageModel instanceof CascadeLanguageModelProvider
+            ? $this->languageModel->getLastUsedProvider()
+            : (string) config('ai.provider');
     }
 
     /**
@@ -839,6 +847,122 @@ INSTRUCTIONS;
                 ]
             );
         }
+    }
+
+    /**
+     * Meregenerasi tepat satu butir soal kuis pilihan ganda spesifik menggunakan AI (atau heuristik),
+     * memastikan soal baru relevan dan tidak duplikat dengan soal-soal lainnya.
+     *
+     * @return array{question: string, options: array<int, array{key: string, text: string}>, correct_answer: string, explanation: string}
+     */
+    public function regenerateSingleQuizQuestion(Document $document, \App\Models\DocumentQuizQuestion $question): array
+    {
+        $allOtherQuestions = $document->quizQuestions()
+            ->where('id', '!=', $question->id)
+            ->pluck('question')
+            ->all();
+
+        $title = $document->title;
+        $category = (string) $document->category;
+        $body = (string) $document->body;
+
+        if ($this->languageModel->isConfigured()) {
+            try {
+                $sampleText = $this->buildFullCoverageContext($body, 6000);
+                $existingList = implode("\n- ", array_slice($allOtherQuestions, 0, 10));
+
+                $instructions = <<<INSTRUCTIONS
+Kamu adalah Asesor Kuis SocratesRead AI. Tugasmu adalah menyusun TEPAT 1 butir soal kuis pilihan ganda (4 opsi: A, B, C, D) yang BARU, KRITIS, MENDALAM, dan TIDAK DUPLIKAT dengan soal-soal yang sudah ada.
+Soal yang sudah ada untuk materi ini:
+- {$existingList}
+
+Format output WAJIB HANYA berupa JSON valid tanpa teks lain:
+{
+  "question": "Pertanyaan baru yang berbobot analitis/aplikatif?",
+  "options": [
+    {"key": "A", "text": "Pilihan A"},
+    {"key": "B", "text": "Pilihan B"},
+    {"key": "C", "text": "Pilihan C"},
+    {"key": "D", "text": "Pilihan D"}
+  ],
+  "correct_answer": "A",
+  "explanation": "Penjelasan mengapa jawaban tersebut benar berdasarkan materi."
+}
+INSTRUCTIONS;
+
+                $messages = [
+                    [
+                        'role' => 'user',
+                        'content' => "Judul Materi: {$title}\nMata Pelajaran: {$category}\n\nTeks Materi:\n{$sampleText}",
+                    ],
+                ];
+
+                $raw = $this->languageModel->respond($messages, $instructions, [
+                    'temperature' => 0.4,
+                    'max_output_tokens' => 1200,
+                    'json_mode' => true,
+                    'timeout' => 20,
+                ]);
+
+                $parsed = $this->decodeJsonObject($raw);
+                if (is_array($parsed) && ! empty($parsed['question']) && ! empty($parsed['options']) && is_array($parsed['options'])) {
+                    $cleanedOptions = [];
+                    foreach ($parsed['options'] as $opt) {
+                        $cleanedOptions[] = [
+                            'key' => (string) ($opt['key'] ?? 'A'),
+                            'text' => $this->formatter->restoreMissingSpaces((string) ($opt['text'] ?? '')),
+                        ];
+                    }
+
+                    $updatedData = [
+                        'question' => $this->formatter->restoreMissingSpaces((string) $parsed['question']),
+                        'options' => $cleanedOptions,
+                        'correct_answer' => strtoupper(trim((string) ($parsed['correct_answer'] ?? 'A'))),
+                        'explanation' => $this->formatter->restoreMissingSpaces((string) ($parsed['explanation'] ?? 'Pembahasan berdasarkan fakta materi.')),
+                    ];
+
+                    $question->update($updatedData);
+                    return $updatedData;
+                }
+            } catch (Throwable $e) {
+                Log::warning('regenerateSingleQuizQuestion: AI gagal, beralih ke cadangan heuristik.', [
+                    'error' => $e->getMessage(),
+                ]);
+            }
+        }
+
+        // Heuristic fallback
+        $heuristics = $this->generateHeuristicQuizQuestions($body, $title, $category, 15);
+        $usedKeys = array_map(fn ($q) => mb_strtolower(trim($q)), $allOtherQuestions);
+        $candidate = null;
+        foreach ($heuristics as $h) {
+            $hKey = mb_strtolower(trim($h['question']));
+            if (! in_array($hKey, $usedKeys, true) && $hKey !== mb_strtolower(trim($question->question))) {
+                $candidate = $h;
+                break;
+            }
+        }
+        $candidate ??= $heuristics[0] ?? [
+            'question' => "Analisis implikasi konsep utama pada materi \"{$title}\"!",
+            'options' => [
+                ['key' => 'A', 'text' => 'Meningkatkan pemahaman struktur konsep secara terpadu'],
+                ['key' => 'B', 'text' => 'Mengabaikan keterkaitan antar-komponen utama materi'],
+                ['key' => 'C', 'text' => 'Membatasi penerapan hanya pada lingkup teori semata'],
+                ['key' => 'D', 'text' => 'Menghilangkan fungsi evaluasi terhadap konsep materi'],
+            ],
+            'correct_answer' => 'A',
+            'explanation' => 'Pembahasan: Berdasarkan prinsip materi, integrasi konsep memperkuat pemahaman menyeluruh.',
+        ];
+
+        $updatedData = [
+            'question' => $candidate['question'],
+            'options' => $candidate['options'],
+            'correct_answer' => $candidate['correct_answer'],
+            'explanation' => $candidate['explanation'],
+        ];
+
+        $question->update($updatedData);
+        return $updatedData;
     }
 
     /**
@@ -4723,6 +4847,14 @@ INSTRUCTIONS;
             if (preg_match('/^(?:Bab\s+[IVXLCDM\d]+|Bagian\s+(?:Awal|Isi|Akhir)|Daftar\s+Pustaka|Lampiran|Struktur\s+Umum)\b/iu', $clean)) {
                 return;
             }
+            // TOLAK gelar akademik & kredensial nama dosen/guru (S.Pd, M.Hum, Dr., Ph.D, Prof, M.Si, dsb.)
+            if (preg_match('/\b(?:S\.Pd|M\.Pd|M\.Hum|S\.Hum|Dr\.|Drs\.|Dra\.|Ph\.?D|M\.Si|S\.Si|Prof\.|S\.T\.|M\.T\.|M\.Kom|S\.Kom|S\.Sos|M\.Sos|S\.E\.|M\.M\.|M\.Sc|B\.Sc|M\.A\.|B\.A\.|S\.Ked|Sp\.[A-Za-z]+|NIP|NUPTK)\b/iu', $clean)) {
+                return;
+            }
+            // TOLAK metadata dokumen, lembar pengesahan, kata pengantar, penerbit, nomor halaman, atau nama jabatan
+            if (preg_match('/\b(?:Kata\s+Pengantar|Daftar\s+(?:Pustaka|Isi|Tabel|Gambar)|Lembar\s+Pengesahan|Halaman\s+\d+|Penerbit|Percetakan|Cetakan\s+ke|ISBN|Hak\s+Cipta|Slide\s+\d+|Penulis|Penyusun|Dosen|Pengampu|Guru\s+Pamong|Narasumber)\b/iu', $clean)) {
+                return;
+            }
             // TOLAK kata yang menempel tanpa spasi (panjang >= 14 huruf tanpa tanda hubung dan memuat sub-kata umum)
             if (preg_match('/^[a-zA-Z]{14,}$/u', $clean) && preg_match('/(?:dan|atau|serta|pada|untuk|dalam|yang|dari|dengan|kesimpulan|saran|bagian|penutup)/iu', $clean)) {
                 return;
@@ -4836,6 +4968,12 @@ INSTRUCTIONS;
                 return true;
             }
             if (preg_match('/\b(?:politeknik|universitas|fakultas|jurusan|program studi|prodi|dosen|pengampu|nip|sks|semester|ta ganjil|ta genap|pertemuan ke-|alokasi waktu|mif-\d+|logbook|paraf dosen|pbl fase|fathushahib)\b/iu', $t)) {
+                return true;
+            }
+            if (preg_match('/\b(?:s\.pd|m\.pd|m\.hum|s\.hum|dr\.|drs\.|dra\.|ph\.?d|m\.si|s\.si|prof\.|s\.t\.|m\.t\.|m\.kom|s\.kom|s\.sos|m\.sos|s\.e\.|m\.m\.|m\.sc|b\.sc|m\.a\.|b\.a\.|s\.ked|sp\.[a-z]+|nuptk)\b/iu', $t)) {
+                return true;
+            }
+            if (preg_match('/\b(?:kata\s+pengantar|daftar\s+(?:pustaka|isi|tabel|gambar)|lembar\s+pengesahan|halaman\s+\d+|penerbit|percetakan|cetakan\s+ke|isbn|hak\s+cipta|slide\s+\d+|penulis|penyusun|guru\s+pamong|narasumber)\b/iu', $t)) {
                 return true;
             }
             if (preg_match('/\b(?:yang|dan|atau|dari|untuk|pada|dengan|dalam|oleh|sebagai|adalah|merupakan|yaitu|yakni|bahwa)$/iu', $t)) {
@@ -5618,6 +5756,16 @@ INSTRUCTIONS;
 
         // Tolak potongan kalimat/daftar pustaka/perintah kode/ujung kalimat menggantung
         if (preg_match('/(?:[&,:;]$|\b(?:dan|atau|yang|sehingga|karena|adalah|merupakan|dengan|pada|dalam|ke|dari|untuk)$|\(\d{4}\)|Balai\s+Pustaka|Raja\s+Grafindo|ctrl\s*\+\s*x|#mkdir)/iu', $c)) {
+            return false;
+        }
+
+        // Tolak gelar akademik & nama pendidik (S.Pd, M.Hum, Dr., Ph.D, Prof, M.Si, dsb.)
+        if (preg_match('/\b(?:S\.Pd|M\.Pd|M\.Hum|S\.Hum|Dr\.|Drs\.|Dra\.|Ph\.?D|M\.Si|S\.Si|Prof\.|S\.T\.|M\.T\.|M\.Kom|S\.Kom|S\.Sos|M\.Sos|S\.E\.|M\.M\.|M\.Sc|B\.Sc|M\.A\.|B\.A\.|S\.Ked|Sp\.[A-Za-z]+|NIP|NUPTK)\b/iu', $c)) {
+            return false;
+        }
+
+        // Tolak metadata dokumen, lembar pengesahan, kata pengantar, daftar pustaka, nomor halaman, atau nama jabatan/penerbit
+        if (preg_match('/\b(?:Kata\s+Pengantar|Daftar\s+(?:Pustaka|Isi|Tabel|Gambar)|Lembar\s+Pengesahan|Halaman\s+\d+|Penerbit|Percetakan|Cetakan\s+ke|ISBN|Hak\s+Cipta|Slide\s+\d+|Penulis|Penyusun|Dosen|Pengampu|Guru\s+Pamong|Narasumber)\b/iu', $c)) {
             return false;
         }
 

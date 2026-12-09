@@ -21,7 +21,7 @@ class QuizController extends Controller
         $selectedStatus = $request->query('status', 'all');
 
         $query = Document::query()
-            ->where('is_published', true)
+            ->availableForStudents()
             ->with('uploader:id,name')
             ->withCount(['quizQuestions', 'teacherChallenges'])
             ->latest('id');
@@ -44,7 +44,7 @@ class QuizController extends Controller
             ->keyBy('document_id');
 
         $categories = Document::query()
-            ->where('is_published', true)
+            ->availableForStudents()
             ->whereNotNull('category')
             ->distinct()
             ->pluck('category')
@@ -142,13 +142,13 @@ class QuizController extends Controller
             }
         }
 
-        $document ??= Document::query()->where('is_published', true)->latest('id')->first();
+        $document ??= Document::query()->availableForStudents()->latest('id')->first();
 
         if (! $document) {
             return redirect()->route('dashboard')->with('notice', 'Belum ada bacaan atau kuis yang diterbitkan.');
         }
 
-        abort_unless($document->is_published, 404);
+        abort_unless($document->isAvailableForStudents(), 404);
 
         $targetCount = min(50, max(5, (int) ($document->quiz_question_count ?: 10)));
 

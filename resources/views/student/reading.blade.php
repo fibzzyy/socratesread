@@ -162,47 +162,128 @@
             </section>
 
             <section class="panel session-card coach-panel" data-coach-card data-reading-coach data-endpoint="{{ route('reading.coach') }}" data-session-id="{{ $session->id }}" data-max-length="{{ config('ai.limits.message_characters', 1200) }}" data-initial-history="{{ json_encode($coachHistory ?? []) }}" aria-labelledby="coach-title">
-                <div class="session-head">
-                    <div class="session-icon"><x-icon name="book-open-text" /></div>
-                    <div>
-                        <p class="section-overline">DISKUSI SOCRATIC</p>
-                        <h2 id="coach-title">Tanya Socrates</h2>
+                <div class="session-head coach-custom-head">
+                    <div class="coach-header-avatar">
+                        <x-icon name="sparkles" class="w-5 h-5 text-amber-300" />
                     </div>
-                    <span class="coach-status"><i></i> Tutor AI</span>
+                    <div class="flex-1 min-w-0">
+                        <div class="flex items-center gap-1.5">
+                            <p class="section-overline m-0">DISKUSI SOCRATIC</p>
+                            <span class="coach-mini-sparkle">✨ AI</span>
+                        </div>
+                        <h2 id="coach-title" class="truncate">Tanya Socrates</h2>
+                    </div>
+                    <div class="coach-header-actions">
+                        <span class="coach-status-pill" title="Tutor AI siap berdiskusi">
+                            <span class="coach-status-dot"></span>
+                            <span>Online</span>
+                        </span>
+                        @if (isset($remainingQuota))
+                            <span class="coach-quota-badge" data-coach-quota-badge title="Sisa kuota pertanyaan AI hari ini">
+                                <span data-coach-quota-val>{{ $remainingQuota }}</span>/{{ $dailyLimit ?? 30 }}
+                            </span>
+                        @endif
+                        <button type="button" class="coach-reset-btn" data-coach-reset title="Bersihkan riwayat percakapan">
+                            <x-icon name="rotate-ccw" class="w-3.5 h-3.5" />
+                        </button>
+                    </div>
                 </div>
 
                 <!-- Tips Membaca Aktif Terintegrasi -->
-                <div class="bg-indigo-50/70 rounded-xl p-2.5 border border-indigo-100/80 mb-3 text-[11px] text-indigo-950 flex items-start gap-2">
-                    <x-icon name="lightbulb" class="w-4 h-4 text-indigo-600 shrink-0 mt-0.5" />
-                    <div class="space-y-0.5">
-                        <span class="font-bold text-indigo-900">Tips Membaca Aktif:</span>
-                        <p class="text-indigo-800/90 text-[10.5px] leading-tight">Tanyakan gagasan utama, cari kalimat buktinya, dan uji sudut pandang baru dengan Socrates.</p>
+                <div class="coach-tips-box">
+                    <div class="coach-tips-icon">
+                        <x-icon name="lightbulb" class="w-4 h-4 text-amber-500" />
+                    </div>
+                    <div class="coach-tips-content">
+                        <span class="coach-tips-title">Tips Tanya Socrates:</span>
+                        <p class="coach-tips-text">Tanyakan gagasan utama, minta petunjuk bukti paragraf [¶X], atau uji pemikiranmu dengan Socrates.</p>
                     </div>
                 </div>
 
                 <div class="coach-transcript" data-coach-transcript aria-live="polite" aria-label="Percakapan dengan tutor">
-                    <p class="coach-message coach-message-assistant">Halo! Bagian mana dari bacaan ini yang ingin kamu pahami lebih dalam?</p>
+                    <!-- Pesan Awal Socrates -->
+                    <div class="coach-msg-row coach-msg-assistant">
+                        <div class="coach-msg-avatar">
+                            <div class="coach-avatar-icon coach-avatar-socrates">
+                                <x-icon name="sparkles" class="w-3.5 h-3.5 text-amber-400" />
+                            </div>
+                        </div>
+                        <div class="coach-msg-body">
+                            <div class="coach-msg-meta">
+                                <span class="coach-msg-author">Socrates</span>
+                                <span class="coach-msg-badge">Tutor AI</span>
+                            </div>
+                            <div class="coach-msg-bubble coach-message-assistant" data-markdown-content>
+Halo! Saya **Socrates**, teman diskusimu untuk bacaan *{{ $document->title }}*.
+
+Bagian mana yang menarik atau membingungkan bagimu? Tanyakan gagasan utama, cari bukti paragraf, atau uji pemikiranmu bersama saya!
+                            </div>
+                        </div>
+                    </div>
+
                     @foreach ($coachHistory as $msg)
-                        <p class="coach-message coach-message-{{ $msg->role === 'user' ? 'user' : 'assistant' }}">{{ $msg->content }}</p>
+                        <div class="coach-msg-row coach-msg-{{ $msg->role === 'user' ? 'user' : 'assistant' }}">
+                            <div class="coach-msg-avatar">
+                                <div class="coach-avatar-icon coach-avatar-{{ $msg->role === 'user' ? 'student' : 'socrates' }}">
+                                    <x-icon name="{{ $msg->role === 'user' ? 'user' : 'sparkles' }}" class="w-3.5 h-3.5 {{ $msg->role === 'user' ? 'text-blue-600' : 'text-amber-400' }}" />
+                                </div>
+                            </div>
+                            <div class="coach-msg-body">
+                                <div class="coach-msg-meta">
+                                    <span class="coach-msg-author">{{ $msg->role === 'user' ? 'Kamu' : 'Socrates' }}</span>
+                                    @if ($msg->role !== 'user')
+                                        <span class="coach-msg-badge">Tutor AI</span>
+                                    @endif
+                                    @if (!empty($msg->created_at))
+                                        <span class="coach-msg-time">{{ $msg->created_at->format('H:i') }}</span>
+                                    @endif
+                                </div>
+                                <div class="coach-msg-bubble coach-message-{{ $msg->role === 'user' ? 'user' : 'assistant' }}" data-markdown-content>
+{{ $msg->content }}
+                                </div>
+                            </div>
+                        </div>
                     @endforeach
                 </div>
-                <div class="coach-prompts" aria-label="Contoh pertanyaan">
-                    <button type="button" data-coach-prompt="Apa gagasan utama bacaan ini?">Gagasan utama</button>
-                    <button type="button" data-coach-prompt="Bukti apa yang mendukung ide penting dalam bacaan?">Cari bukti</button>
-                    <button type="button" data-coach-prompt="Adakah sudut pandang lain atau makna mendalam dari bacaan ini?">Sudut pandang</button>
+
+                <!-- Rekomendasi Pertanyaan Cepat -->
+                <div class="coach-prompts" aria-label="Contoh pertanyaan cepat">
+                    <button type="button" class="coach-prompt-chip" data-coach-prompt="Apa gagasan utama bacaan ini?">
+                        <span class="chip-emoji">💡</span> <span>Gagasan utama</span>
+                    </button>
+                    <button type="button" class="coach-prompt-chip" data-coach-prompt="Kalimat atau paragraf mana yang menjadi bukti penting dalam teks ini?">
+                        <span class="chip-emoji">🔍</span> <span>Cari bukti</span>
+                    </button>
+                    <button type="button" class="coach-prompt-chip" data-coach-prompt="Bagaimana hubungan sebab-akibat dari topik yang dibahas dalam bacaan ini?">
+                        <span class="chip-emoji">🧭</span> <span>Uji sebab-akibat</span>
+                    </button>
+                    <button type="button" class="coach-prompt-chip" data-coach-prompt="Adakah konsep atau istilah penting yang perlu saya pahami lebih dalam?">
+                        <span class="chip-emoji">❓</span> <span>Tanya konsep</span>
+                    </button>
                 </div>
+
                 <form class="coach-form" data-coach-form method="POST" onsubmit="return false;">
                     <label class="sr-only" for="coach-message">Tulis pertanyaan atau pemikiranmu</label>
-                    <textarea id="coach-message" name="message" rows="2" maxlength="{{ config('ai.limits.message_characters', 1200) }}" placeholder="Tulis pertanyaan atau pemikiranmu…" required data-coach-input></textarea>
+                    <textarea id="coach-message" name="message" rows="2" maxlength="{{ config('ai.limits.message_characters', 1200) }}" placeholder="Tulis pertanyaan atau tanggapanmu (Tekan Enter untuk kirim)…" required data-coach-input></textarea>
                     <div class="coach-form-footer">
-                        <span data-coach-count>0 / {{ config('ai.limits.message_characters', 1200) }}</span>
-                        <button type="submit" class="challenge-button" data-coach-send>
-                            <span data-coach-send-label>Kirim</span><x-icon name="arrow-right" />
+                        <div class="flex items-center gap-2">
+                            <span class="coach-char-count" data-coach-count>0 / {{ config('ai.limits.message_characters', 1200) }}</span>
+                            <span class="coach-key-hint hidden sm:inline">Enter ↵ kirim · Shift+Enter baris baru</span>
+                        </div>
+                        <button type="submit" class="coach-send-button" data-coach-send>
+                            <span data-coach-send-label>Kirim</span>
+                            <x-icon name="arrow-right" class="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5" />
                         </button>
                     </div>
                 </form>
-                <p class="coach-error" role="alert" data-coach-error hidden></p>
-                <p class="coach-footnote"><x-icon name="shield-check" /> AI membantu kamu berpikir; periksa kembali jawabannya dengan bacaan.</p>
+
+                <div class="coach-error-box" role="alert" data-coach-error hidden>
+                    <x-icon name="circle-alert" class="w-4 h-4 shrink-0 text-red-500" />
+                    <span class="coach-error-text" data-coach-error-text></span>
+                    <button type="button" class="coach-retry-btn" data-coach-retry>Coba lagi</button>
+                </div>
+
+                <p class="coach-footnote"><x-icon name="shield-check" /> AI membantu bernalar; verifikasi pemikiranmu langsung dengan teks bacaan.</p>
             </section>
 
             <!-- 3. TANTANGAN BACAAN (Langkah Evaluasi Setelah Membaca) -->
@@ -318,11 +399,20 @@
 <script>
 (() => {
     const text = document.querySelector('[data-reading-text]');
-    let fontSize = 15;
-    document.querySelectorAll('[data-font-step]').forEach((button) => button.addEventListener('click', () => {
-        fontSize = Math.min(20, Math.max(13, fontSize + Number(button.dataset.fontStep)));
+    let fontSize = Math.round(Number.parseFloat(getComputedStyle(text).fontSize) || 16);
+    const fontButtons = [...document.querySelectorAll('[data-font-step]')];
+    const updateFontControls = () => {
+        fontButtons.forEach((button) => {
+            const step = Number(button.dataset.fontStep);
+            button.disabled = step < 0 ? fontSize <= 13 : fontSize >= 24;
+        });
+    };
+    fontButtons.forEach((button) => button.addEventListener('click', () => {
+        fontSize = Math.min(24, Math.max(13, fontSize + Number(button.dataset.fontStep)));
         text.style.setProperty('--passage-font-size', `${fontSize}px`);
+        updateFontControls();
     }));
+    updateFontControls();
 
     const completeBtn = document.querySelector('[data-complete-reading]');
     const sessionId = Number(completeBtn.dataset.sessionId);

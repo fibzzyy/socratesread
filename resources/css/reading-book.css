@@ -58,17 +58,26 @@
 /* Two distinct surfaces: a compact control rail and a quiet editorial page. */
 .reading-book-page .reading-workspace-grid {
     display: grid !important;
-    grid-template-columns: minmax(0, 1.85fr) minmax(310px, 350px) !important;
+    grid-template-columns: minmax(0, 1fr) minmax(300px, 350px) !important;
     align-items: stretch !important;
     gap: 20px !important;
 }
+.page-content:has(.reading-book-page) {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 1680px;
+    margin-inline: auto;
+    padding: 14px clamp(20px, 3vw, 44px) 28px;
+}
+.reading-book-page { min-width: 0; }
+.reading-book-page .reading-book-header { box-sizing: border-box; }
 .reading-book-page .reading-document-workspace {
     display: flex !important;
     min-width: 0 !important;
     flex-direction: column !important;
-    justify-content: space-between !important;
+    justify-content: flex-start !important;
     gap: 12px !important;
-    height: 100% !important;
+    height: auto !important;
     padding: 0 !important;
     overflow: visible !important;
     border: 0 !important;
@@ -95,12 +104,13 @@
 .reading-book-page .complete-reading-btn:focus-visible { outline: 2px solid #82A8E8; outline-offset: 2px; }
 
 /* Reading canvas */
-.reading-book-page .reading-canvas { box-sizing: border-box; width: 100%; max-width: none; flex: 1 1 0% !important; min-height: 480px; height: 100% !important; max-height: none !important; margin: 0; padding: 26px 30px 20px; overscroll-behavior: contain; scrollbar-gutter: stable; border: 1px solid #E2EAF5; border-radius: 16px; color: var(--reader-slate); background: var(--reader-white); box-shadow: 0 10px 30px rgb(16 38 74 / 6%); font-size: var(--passage-font-size, 16px); line-height: 1.85; }
+.reading-book-page .reading-canvas { box-sizing: border-box; width: 100%; max-width: none; flex: 0 0 auto !important; min-height: 480px; height: auto !important; max-height: none !important; margin: 0; padding: 26px 30px 20px; overscroll-behavior: auto; scrollbar-gutter: auto; border: 1px solid #E2EAF5; border-radius: 16px; color: var(--reader-slate); background: var(--reader-white); box-shadow: 0 10px 30px rgb(16 38 74 / 6%); font-size: var(--passage-font-size, 16px); line-height: 1.85; }
 
-/* Mode Gulir: jelas ada scrollbar */
+/* Mode Gulir mengikuti scroll halaman agar gestur mouse dan sentuhan konsisten. */
 .reading-book-page .reading-canvas.is-mode-scroll {
-    overflow-y: auto !important;
-    overflow-x: hidden !important;
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
 }
 
 /* Mode Halaman: TIDAK ADA scrollbar di kotak bacaan */
@@ -346,15 +356,16 @@
 @media (max-width: 860px) {
     .reading-book-page .reading-workspace-grid { grid-template-columns: minmax(0, 1fr) !important; gap: 16px !important; align-items: start !important; }
     .reading-book-page .reading-document-workspace { height: auto !important; }
-    .reading-book-page .reading-canvas { max-height: 70vh !important; flex: none !important; }
+    .reading-book-page .reading-canvas { min-height: 420px; max-height: none !important; flex: none !important; }
     .reading-book-page .reading-passage-footer { flex-direction: column !important; align-items: stretch !important; gap: 12px !important; }
     .reading-book-page .reading-footer-progress { max-width: 100% !important; }
     .reading-book-page .complete-reading-btn { width: 100% !important; }
-    .reading-book-page .reading-companion-panel { max-height: none; overflow: visible; scrollbar-gutter: auto; }
+    .reading-book-page .reading-companion-panel { position: static; max-height: none; overflow: visible; scrollbar-gutter: auto; }
+    .page-content:has(.reading-book-page) { padding-inline: clamp(16px, 3vw, 28px); }
 }
 
 @media (max-width: 768px) {
-    .page-content:has(.reading-book-page) { padding-top: 0; }
+    .page-content:has(.reading-book-page) { padding: 8px 16px 24px; }
     .reading-book-page .reading-book-header { min-height: 0; align-items: flex-start; flex-direction: column; gap: 10px; margin-bottom: 16px; padding: 18px 20px; }
     .reading-book-page .reading-book-header::before { top: -190px; right: -155px; width: 330px; height: 330px; }
     .reading-book-page .reading-book-header::after { right: 12%; }
@@ -362,7 +373,9 @@
     .reading-book-page .reading-workspace-grid { gap: 14px; }
     .reading-book-page .passage-toolbar { align-items: flex-start; flex-direction: column; gap: 10px; padding: 11px 12px; }
     .reading-book-page .passage-toolbar > .flex { width: 100%; justify-content: space-between; }
-    .reading-book-page .reading-canvas { padding: 28px 26px 22px; }
+    .reading-book-page .reading-mode-btn { min-height: 44px; }
+    .reading-book-page .text-controls button { width: 44px; height: 44px; font-size: 13px; }
+    .reading-book-page .reading-canvas { box-sizing: border-box; width: 100%; min-height: 360px; max-height: none !important; padding: 24px 22px 20px; border-radius: 14px; font-size: var(--passage-font-size, clamp(15px, 4vw, 17px)); }
     .reading-book-page .reading-canvas h2 { font-size: 27px; }
     .reading-book-page .reading-canvas .passage-lede { font-size: 16px; }
     .reading-book-page .passage-bottom { gap: 9px; }
@@ -370,12 +383,22 @@
 }
 
 @media (max-width: 420px) {
+    .page-content:has(.reading-book-page) { padding-inline: 12px; }
+    .reading-book-page .reading-book-header { padding: 16px; }
     .reading-book-page .passage-tags { gap: 6px 9px; }
     .reading-book-page .passage-toolbar > .flex { align-items: flex-start; flex-direction: column; }
     .reading-book-page .reading-mode-switch { max-width: 100%; }
     .reading-book-page .text-controls { align-self: flex-start; }
-    .reading-book-page .reading-canvas { padding: 23px 18px 18px; }
+    .reading-book-page .reading-canvas { min-height: 320px; max-height: none !important; padding: 20px 16px 18px; }
     .reading-book-page .reading-canvas h2 { font-size: 24px; }
+    .reading-book-page .session-card,
+    .reading-book-page .coach-panel { padding: 15px; }
+    .reading-book-page .coach-header-actions { gap: 5px; }
+    .reading-book-page .coach-status-pill { padding-inline: 7px; }
+    .reading-book-page .coach-prompts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .reading-book-page .coach-prompt-chip { justify-content: flex-start; min-height: 40px; padding: 7px 9px; text-align: left; }
+    .reading-book-page .coach-form-footer { align-items: stretch; flex-direction: column; gap: 9px; }
+    .reading-book-page .coach-send-button { width: 100%; min-height: 42px; justify-content: center; }
 }
 
 @media (prefers-reduced-motion: reduce) {

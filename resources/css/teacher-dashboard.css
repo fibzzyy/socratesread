@@ -171,9 +171,17 @@
 /* Keep the same subtle decorative sidebar on every teacher page. */
 .teacher-app-shell > .sidebar {
     isolation: isolate;
-    overflow: hidden;
+    overflow-x: hidden;
+    overflow-y: auto;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
     border-right-color: #193d79;
     background: linear-gradient(165deg, #102b55 0%, #102b55 54%, #0b2350 100%);
+}
+.teacher-app-shell > .sidebar::-webkit-scrollbar {
+    display: none;
+    width: 0;
+    height: 0;
 }
 .teacher-app-shell > .sidebar::before,
 .teacher-app-shell > .sidebar::after {

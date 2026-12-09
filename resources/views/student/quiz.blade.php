@@ -530,6 +530,46 @@
     // Element Selectors
     const appShell = document.querySelector('.app-shell');
     const root = document.querySelector('[data-quiz]');
+
+    // LocalStorage Draft Management (Ketahanan Offline & Auto-Save)
+    const attemptId = String(root?.dataset?.attemptId || '');
+    const draftStorageKey = 'socrates_quiz_draft_' + attemptId;
+
+    if (!isLocked && attemptId) {
+        try {
+            const rawDraft = localStorage.getItem(draftStorageKey);
+            if (rawDraft) {
+                const draft = JSON.parse(rawDraft);
+                if (draft && typeof draft === 'object' && Object.keys(draft).length > 0) {
+                    savedAnswers = Object.assign({}, draft, savedAnswers);
+                }
+            }
+        } catch (e) {
+            console.warn('Gagal memulihkan draft kuis dari localStorage:', e);
+        }
+    }
+
+    const persistDraftToStorage = () => {
+        if (!isLocked && attemptId) {
+            try {
+                localStorage.setItem(draftStorageKey, JSON.stringify(savedAnswers));
+            } catch (e) {}
+        }
+    };
+
+    window.addEventListener('offline', () => {
+        if (!isLocked) {
+            const sp = root?.querySelector('[data-speech-text]');
+            if (sp) sp.textContent = '⚠️ Koneksi internet terputus. Jawaban Anda tetap aman tersimpan di perangkat (offline mode) dan dapat dilanjutkan.';
+        }
+    });
+
+    window.addEventListener('online', () => {
+        if (!isLocked) {
+            const sp = root?.querySelector('[data-speech-text]');
+            if (sp) sp.textContent = '✓ Koneksi internet kembali terhubung. Anda dapat melanjutkan kuis secara normal.';
+        }
+    });
     const qCounter = root.querySelector('[data-q-counter]');
     const qText = root.querySelector('[data-q-text]');
     const optionsList = root.querySelector('[data-options-list]');
@@ -733,6 +773,7 @@
                         // BATALKAN PILIHAN (Deselect)
                         playSfx('cancel');
                         delete savedAnswers[String(q.id)];
+                        persistDraftToStorage();
                         btn.classList.remove('is-selected');
                         btn.setAttribute('aria-checked', 'false');
                         const checkEl = btn.querySelector('.zep-selected-badge');
@@ -758,6 +799,7 @@
                         btn.appendChild(newBadge);
 
                         savedAnswers[String(q.id)] = opt.key;
+                        persistDraftToStorage();
                         speechText.textContent = `Kamu memilih opsi ${opt.key}! (Klik lagi untuk membatalkan).`;
                         updateNumberGridUI();
                     }
@@ -903,6 +945,9 @@
             }
 
             const result = await response.json();
+            try {
+                localStorage.removeItem(draftStorageKey);
+            } catch (e) {}
             isLocked = true;
             root.dataset.isLocked = '1';
 

@@ -2,9 +2,13 @@
 
 namespace App\Providers;
 
+use App\Services\AI\CascadeLanguageModelProvider;
 use App\Services\AI\Contracts\LanguageModel;
 use App\Services\AI\GeminiLanguageModelProvider;
 use App\Services\AI\OpenRouterResponsesProvider;
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\RateLimiter;
 use RuntimeException;
 use Illuminate\Support\ServiceProvider;
 
@@ -15,11 +19,25 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
+        if (defined('Pdo\\Pgsql::ATTR_DISABLE_PREPARES')) {
+            // Avoid stale named query plans in Neon's pool after schema changes.
+            $options = config('database.connections.pgsql.options', []);
+            $options[\PDO::ATTR_EMULATE_PREPARES] = false;
+            $options[constant('Pdo\\Pgsql::ATTR_DISABLE_PREPARES')] = true;
+            config(['database.connections.pgsql.options' => $options]);
+        }
+
         $this->app->bind(LanguageModel::class, function () {
-            return match (config('ai.provider')) {
+            $provider = config('ai.provider', 'cascade');
+
+            return match ($provider) {
                 'openrouter' => $this->app->make(OpenRouterResponsesProvider::class),
                 'gemini' => $this->app->make(GeminiLanguageModelProvider::class),
-                default => throw new RuntimeException('AI provider is not supported.'),
+                'cascade' => new CascadeLanguageModelProvider([
+                    ['name' => 'Gemini (Utama)', 'provider' => $this->app->make(GeminiLanguageModelProvider::class)],
+                    ['name' => 'OpenRouter (Cadangan)', 'provider' => $this->app->make(OpenRouterResponsesProvider::class)],
+                ]),
+                default => throw new RuntimeException("AI provider [{$provider}] is not supported."),
             };
         });
     }
@@ -32,5 +50,75 @@ class AppServiceProvider extends ServiceProvider
         if (config('app.env') === 'production' || isset($_ENV['VERCEL']) || getenv('VERCEL')) {
             \Illuminate\Support\Facades\URL::forceScheme('https');
         }
+
+        $this->configureRateLimiting();
+    }
+
+    /**
+     * Configure per-user AI rate limiters so shared NAT IPs do not block each other.
+     */
+    private function configureRateLimiting(): void
+    {
+        $keyFor = static fn (Request $request): string => (string) ($request->user()?->id ?: $request->ip());
+
+        $jsonOrStandard429 = static function (string $message): \Closure {
+            return static function (Request $request, array $headers) use ($message) {
+                if ($request->expectsJson()) {
+                    return response()->json(['message' => $message], 429, $headers);
+                }
+
+                return response($message, 429, $headers);
+            };
+        };
+
+        RateLimiter::for('ai-student-coach', function (Request $request) use ($keyFor, $jsonOrStandard429) {
+            $key = $keyFor($request);
+
+            return Limit::perMinute(6)
+                ->by('ai-student-coach-min:'.$key)
+                ->response($jsonOrStandard429('Terlalu banyak permintaan ke Socrates Coach. Tunggu sebentar sebelum mencoba lagi.'));
+        });
+
+        RateLimiter::for('ai-student-eval', function (Request $request) use ($keyFor, $jsonOrStandard429) {
+            $key = $keyFor($request);
+
+            return Limit::perMinute(10)
+                ->by('ai-student-eval-min:'.$key)
+                ->response($jsonOrStandard429('Terlalu banyak permintaan evaluasi AI. Tunggu beberapa detik sebelum mencoba lagi.'));
+        });
+
+        RateLimiter::for('ai-teacher-heavy', function (Request $request) use ($keyFor, $jsonOrStandard429) {
+            $key = $keyFor($request);
+
+            return [
+                Limit::perMinute(5)
+                    ->by('ai-teacher-heavy-min:'.$key)
+                    ->response($jsonOrStandard429('Terlalu banyak permintaan pemrosesan AI per menit. Tunggu sebentar sebelum mencoba lagi.')),
+                Limit::perDay((int) config('ai.limits.teacher_heavy_per_day', 20))
+                    ->by('ai-teacher-heavy-day:'.$key)
+                    ->response($jsonOrStandard429('Batas harian pemrosesan dokumen AI telah tercapai. Silakan coba lagi besok.')),
+            ];
+        });
+
+        RateLimiter::for('ai-teacher-assist', function (Request $request) use ($keyFor, $jsonOrStandard429) {
+            $key = $keyFor($request);
+
+            return [
+                Limit::perMinute(10)
+                    ->by('ai-teacher-assist-min:'.$key)
+                    ->response($jsonOrStandard429('Terlalu banyak permintaan asisten AI per menit. Tunggu sebentar sebelum mencoba lagi.')),
+                Limit::perDay((int) config('ai.limits.teacher_assist_per_day', 60))
+                    ->by('ai-teacher-assist-day:'.$key)
+                    ->response($jsonOrStandard429('Batas harian penggunaan asisten AI telah tercapai. Silakan coba lagi besok.')),
+            ];
+        });
+
+        RateLimiter::for('ai-teacher-diagnostics', function (Request $request) use ($keyFor, $jsonOrStandard429) {
+            $key = $keyFor($request);
+
+            return Limit::perMinute(5)
+                ->by('ai-teacher-diag-min:'.$key)
+                ->response($jsonOrStandard429('Terlalu banyak permintaan diagnostik pembelajaran. Tunggu sebentar sebelum mencoba lagi.'));
+        });
     }
 }

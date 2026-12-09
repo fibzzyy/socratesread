@@ -85,9 +85,9 @@ Route::middleware(['auth', 'role:student'])->group(function () {
     Route::get('/reading/{document?}', [ReadingController::class, 'show'])->whereNumber('document')->name('reading');
     Route::post('/reading/{document}/start', [ReadingController::class, 'startChallenge'])->whereNumber('document')->name('reading.start');
     Route::post('/reading/progress', [ReadingController::class, 'updateProgress'])->name('reading.progress');
-    Route::post('/reading/coach', [ReadingController::class, 'coach'])->middleware('throttle:6,1')->name('reading.coach');
+    Route::post('/reading/coach', [ReadingController::class, 'coach'])->middleware('throttle:ai-student-coach')->name('reading.coach');
     Route::get('/challenge', [ChallengeController::class, 'show'])->name('challenge');
-    Route::post('/challenge/answer', [ChallengeController::class, 'saveAnswer'])->name('challenge.answer');
+    Route::post('/challenge/answer', [ChallengeController::class, 'saveAnswer'])->middleware('throttle:ai-student-eval')->name('challenge.answer');
     Route::post('/challenge/complete', [ChallengeController::class, 'complete'])->name('challenge.complete');
     Route::get('/quiz', [QuizController::class, 'index'])->name('quiz.index');
     Route::get('/quiz/timed/{document?}', [QuizController::class, 'timed'])->whereNumber('document')->name('quiz.timed');
@@ -96,8 +96,8 @@ Route::middleware(['auth', 'role:student'])->group(function () {
     Route::get('/progress', ProgressController::class)->name('progress');
     Route::get('/achievements', [AchievementController::class, 'index'])->name('achievements');
     Route::get('/teacher-challenges/{document}', [StudentTeacherChallengeController::class, 'show'])->whereNumber('document')->name('student.teacher-challenges.show');
-    Route::post('/teacher-challenges/{document}/check-question', [StudentTeacherChallengeController::class, 'checkQuestion'])->whereNumber('document')->name('student.teacher-challenges.check-question');
-    Route::post('/teacher-challenges/{document}/submit', [StudentTeacherChallengeController::class, 'submit'])->whereNumber('document')->name('student.teacher-challenges.submit');
+    Route::post('/teacher-challenges/{document}/check-question', [StudentTeacherChallengeController::class, 'checkQuestion'])->whereNumber('document')->middleware('throttle:ai-student-eval')->name('student.teacher-challenges.check-question');
+    Route::post('/teacher-challenges/{document}/submit', [StudentTeacherChallengeController::class, 'submit'])->whereNumber('document')->middleware('throttle:ai-student-eval')->name('student.teacher-challenges.submit');
 });
 
 Route::middleware(['auth', 'role:teacher'])->prefix('teacher')->name('teacher.')->group(function () {
@@ -110,16 +110,23 @@ Route::middleware(['auth', 'role:teacher'])->prefix('teacher')->name('teacher.')
     Route::post('/classrooms', [ClassroomController::class, 'store'])->middleware('throttle:5,1')->name('classrooms.store');
     Route::post('/classrooms/{classroom}/toggle-status', [ClassroomController::class, 'toggleStatus'])->name('classrooms.toggle-status');
     Route::get('/documents', [DocumentController::class, 'index'])->name('documents');
-    Route::post('/documents', [DocumentController::class, 'store'])->middleware('throttle:5,1')->name('documents.store');
-    Route::patch('/documents/{document}/quiz-duration', [DocumentController::class, 'updateQuizDuration'])->whereNumber('document')->name('documents.quiz_duration');
+    Route::get('/documents/processing-status', [DocumentController::class, 'processingStatus'])->name('documents.processing_status');
+    Route::get('/documents/{document}/status', [DocumentController::class, 'status'])->whereNumber('document')->name('documents.status');
+    Route::post('/documents/{document}/process', [DocumentController::class, 'processAsync'])->whereNumber('document')->middleware('throttle:ai-teacher-heavy')->name('documents.process');
+    Route::patch('/documents/{document}/publish', [DocumentController::class, 'togglePublish'])->whereNumber('document')->name('documents.toggle_publish');
+    Route::post('/documents', [DocumentController::class, 'store'])->middleware('throttle:ai-teacher-heavy')->name('documents.store');
+    Route::patch('/documents/{document}/quiz-duration', [DocumentController::class, 'updateQuizDuration'])->whereNumber('document')->middleware('throttle:ai-teacher-heavy')->name('documents.quiz_duration');
+    Route::patch('/documents/{document}/quiz-questions/{quizQuestion}', [DocumentController::class, 'updateQuizQuestion'])->whereNumber('document')->whereNumber('quizQuestion')->name('documents.quiz_questions.update');
+    Route::post('/documents/{document}/quiz-questions/{quizQuestion}/regenerate', [DocumentController::class, 'regenerateQuizQuestion'])->whereNumber('document')->whereNumber('quizQuestion')->middleware('throttle:ai-teacher-assist')->name('documents.quiz_questions.regenerate');
     Route::patch('/documents/{document}/body', [DocumentController::class, 'updateBody'])->whereNumber('document')->name('documents.update_body');
     Route::delete('/documents/{document}', [DocumentController::class, 'destroy'])->whereNumber('document')->name('documents.destroy');
     Route::get('/reports', [ReportController::class, 'index'])->name('reports');
+    Route::post('/reports/learning-diagnostics', [ReportController::class, 'learningDiagnostics'])->middleware('throttle:ai-teacher-diagnostics')->name('reports.learning_diagnostics');
     Route::get('/reports/export-excel', [ReportController::class, 'exportExcel'])->name('reports.export_excel');
     Route::get('/documents/{document}/challenges', [TeacherChallengeController::class, 'index'])->whereNumber('document')->name('documents.challenges.index');
-    Route::get('/documents/{document}/challenges/suggestions', [TeacherChallengeController::class, 'suggestions'])->whereNumber('document')->name('documents.challenges.suggestions');
-    Route::post('/documents/{document}/challenges/analyze', [TeacherChallengeController::class, 'analyze'])->whereNumber('document')->name('documents.challenges.analyze');
-    Route::post('/documents/{document}/challenges/recommend-answer', [TeacherChallengeController::class, 'recommendAnswer'])->whereNumber('document')->name('documents.challenges.recommend_answer');
+    Route::get('/documents/{document}/challenges/suggestions', [TeacherChallengeController::class, 'suggestions'])->whereNumber('document')->middleware('throttle:ai-teacher-assist')->name('documents.challenges.suggestions');
+    Route::post('/documents/{document}/challenges/analyze', [TeacherChallengeController::class, 'analyze'])->whereNumber('document')->middleware('throttle:ai-teacher-assist')->name('documents.challenges.analyze');
+    Route::post('/documents/{document}/challenges/recommend-answer', [TeacherChallengeController::class, 'recommendAnswer'])->whereNumber('document')->middleware('throttle:ai-teacher-assist')->name('documents.challenges.recommend_answer');
     Route::post('/documents/{document}/challenges', [TeacherChallengeController::class, 'store'])->whereNumber('document')->name('documents.challenges.store');
     Route::delete('/documents/{document}/challenges/{challenge}', [TeacherChallengeController::class, 'destroy'])->whereNumber('document')->name('documents.challenges.destroy');
 });

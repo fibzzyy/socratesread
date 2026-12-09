@@ -53,11 +53,14 @@ class OpenRouterResponsesProvider implements LanguageModel
         if (isset($options['max_output_tokens'])) {
             $chatPayload['max_tokens'] = (int) $options['max_output_tokens'];
         }
+        if (! empty($options['json_mode'])) {
+            $chatPayload['response_format'] = ['type' => 'json_object'];
+        }
         if (isset($options['reasoning']) && is_array($options['reasoning'])) {
             $chatPayload['reasoning'] = $options['reasoning'];
         }
 
-        $maxAttempts = 2;
+        $maxAttempts = max(1, (int) ($options['max_attempts'] ?? 2));
         $lastException = null;
 
         for ($attempt = 1; $attempt <= $maxAttempts; $attempt++) {
@@ -65,7 +68,11 @@ class OpenRouterResponsesProvider implements LanguageModel
                 $http = Http::acceptJson()
                     ->asJson()
                     ->withToken($apiKey)
-                    ->connectTimeout(25)
+                    ->withHeaders([
+                        'HTTP-Referer' => config('app.url', 'https://socratesread.vercel.app'),
+                        'X-Title' => 'SocratesRead',
+                    ])
+                    ->connectTimeout(15)
                     ->timeout($timeout);
 
                 if (defined('CURLOPT_IPRESOLVE') && defined('CURL_IPRESOLVE_V4')) {
@@ -84,15 +91,30 @@ class OpenRouterResponsesProvider implements LanguageModel
                     }
 
                     if (is_string($content) && trim($content) !== '') {
-                        return trim($content);
+                        // Bersihkan tag <think>...</think>, <thought>...</thought>, [THINK] jika model reasoning menyertakannya
+                        $clean = preg_replace('/<think>[\s\S]*?<\/think>/u', '', $content) ?? $content;
+                        $clean = preg_replace('/<thought>[\s\S]*?<\/thought>/u', '', $clean) ?? $clean;
+                        $clean = preg_replace('/\[THINK\][\s\S]*?\[\/THINK\]/u', '', $clean) ?? $clean;
+                        $clean = trim($clean);
+
+                        // Hapus pembungkus markdown block utuh jika model tidak sengaja membungkus seluruh respons
+                        if (preg_match('/^```(?:markdown|text)?\s*([\s\S]*?)\s*```$/u', $clean, $wrapperMatch)) {
+                            $clean = trim($wrapperMatch[1]);
+                        }
+
+                        if ($clean !== '') {
+                            return $clean;
+                        }
                     }
 
                     Log::warning('OpenRouter chat/completions returned empty content.', [
                         'attempt' => $attempt,
-                        'model' => $model,
+                        'model' => $chatPayload['model'],
                     ]);
 
                     if ($attempt < $maxAttempts) {
+                        $chatPayload['model'] = 'openrouter/free';
+                        usleep(300000);
                         continue;
                     }
 
@@ -101,15 +123,26 @@ class OpenRouterResponsesProvider implements LanguageModel
 
                 Log::warning('OpenRouter chat/completions unsuccessful: ' . $chatResponse->status(), [
                     'attempt' => $attempt,
+                    'model' => $chatPayload['model'],
                     'body' => mb_substr($chatResponse->body(), 0, 500),
                 ]);
 
-                if (in_array($chatResponse->status(), [404, 405], true)) {
-                    break; // Fallback ke /responses
+                $status = $chatResponse->status();
+                if ($status !== 405 && $chatPayload['model'] !== 'openrouter/free' && $attempt < $maxAttempts
+                    && in_array($status, [400, 404, 429, 500, 502, 503, 504], true)) {
+                    // A pinned model can be retired, rate-limited, or temporarily unavailable.
+                    // Retry through OpenRouter's maintained free-model router before giving up.
+                    $chatPayload['model'] = 'openrouter/free';
+                    usleep(500000);
+                    continue;
                 }
 
-                if (in_array($chatResponse->status(), [429, 500, 502, 503, 504], true) && $attempt < $maxAttempts) {
-                    usleep(400000);
+                if ($status === 404 || $status === 405) {
+                    break; // Fallback ke /responses hanya jika endpoint chat tidak tersedia.
+                }
+
+                if (in_array($status, [429, 500, 502, 503, 504], true) && $attempt < $maxAttempts) {
+                    usleep(500000);
                     continue;
                 }
 
@@ -118,9 +151,13 @@ class OpenRouterResponsesProvider implements LanguageModel
                 $lastException = $e;
                 Log::warning('OpenRouter chat/completions connection error: ' . $e->getMessage(), [
                     'attempt' => $attempt,
+                    'model' => $chatPayload['model'],
                 ]);
                 if ($attempt < $maxAttempts) {
-                    usleep(300000);
+                    if ($chatPayload['model'] !== 'openrouter/free') {
+                        $chatPayload['model'] = 'openrouter/free';
+                    }
+                    usleep(400000);
                     continue;
                 }
                 throw $e;

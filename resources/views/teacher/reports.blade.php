@@ -143,6 +143,81 @@
         </form>
     </section>
 
+    <!-- AI Learning Diagnostics Panel -->
+    <section class="panel no-print mb-6 border border-purple-200 bg-gradient-to-r from-purple-50/70 via-indigo-50/40 to-blue-50/60 p-4 sm:p-5 rounded-2xl shadow-xs" aria-labelledby="diagnostics-heading">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-3 border-b border-purple-100">
+            <div class="flex items-center gap-2.5">
+                <span class="w-8 h-8 rounded-xl bg-purple-100 text-purple-700 grid place-items-center shrink-0">
+                    <x-icon name="sparkles" class="w-4 h-4" />
+                </span>
+                <div>
+                    <h2 id="diagnostics-heading" class="text-xs font-bold text-purple-950 uppercase tracking-wide">
+                        Analisis Diagnostik Belajar dengan AI (Learning Diagnostics)
+                    </h2>
+                    <p class="text-[11px] text-purple-800">
+                        Evaluasi mendalam titik kuat konsep & kelemahan penalaran kritis kelas berbasis data capaian nyata.
+                    </p>
+                </div>
+            </div>
+            <button type="button" id="btnRunDiagnostics" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold transition shadow-2xs shrink-0 cursor-pointer">
+                <x-icon name="sparkles" class="w-3.5 h-3.5" />
+                <span id="btnRunDiagnosticsText">Jalankan Diagnostik AI</span>
+            </button>
+        </div>
+
+        <div id="diagnosticsResultBox" class="hidden mt-3.5 pt-1 space-y-2">
+            <div class="rounded-xl bg-white/95 border border-purple-100 p-4 text-xs text-slate-800 leading-relaxed font-normal whitespace-pre-line space-y-2.5 shadow-2xs" id="diagnosticsContent">
+                <!-- Populated via AJAX -->
+            </div>
+        </div>
+    </section>
+
+    <script>
+        (() => {
+            const btn = document.getElementById('btnRunDiagnostics');
+            const btnText = document.getElementById('btnRunDiagnosticsText');
+            const box = document.getElementById('diagnosticsResultBox');
+            const content = document.getElementById('diagnosticsContent');
+
+            if (!btn || !box || !content) return;
+
+            btn.addEventListener('click', async () => {
+                btn.disabled = true;
+                btnText.textContent = 'Athena AI sedang menganalisis data...';
+
+                try {
+                    const token = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+                    const params = new URLSearchParams(window.location.search);
+
+                    const res = await fetch("{{ route('teacher.reports.learning_diagnostics') }}?" + params.toString(), {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'Accept': 'application/json',
+                            'X-CSRF-TOKEN': token,
+                        },
+                    });
+
+                    const json = await res.json();
+                    if (res.ok && json.success) {
+                        content.textContent = json.diagnostic;
+                        box.classList.remove('hidden');
+                        btnText.textContent = 'Perbarui Diagnostik AI';
+                    } else {
+                        alert(json.message || 'Gagal menghasilkan diagnostik belajar.');
+                        btnText.textContent = 'Jalankan Diagnostik AI';
+                    }
+                } catch (e) {
+                    console.error('Diagnostics error:', e);
+                    alert('Terjadi kesalahan koneksi saat memproses diagnostik.');
+                    btnText.textContent = 'Jalankan Diagnostik AI';
+                } finally {
+                    btn.disabled = false;
+                }
+            });
+        })();
+    </script>
+
     <!-- Ringkasan Statistik (KPI Cards) -->
     <section class="progress-summary teacher-summary mb-6" aria-label="Statistik capaian kelas">
         <article class="panel progress-stat">

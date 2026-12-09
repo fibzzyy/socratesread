@@ -11,7 +11,7 @@ class PdfTextExtractor
 {
     /** @return array{text: string, pages: int, extracted_pages?: int} */
     public function extract(
-        UploadedFile $file,
+        UploadedFile|string $file,
         ?int $pageStart = null,
         ?int $pageEnd = null,
         ?string $lastSubtopicHeading = null,
@@ -22,7 +22,15 @@ class PdfTextExtractor
         $config = new Config();
         $config->setDecodeMemoryLimit(128 * 1024 * 1024);
 
-        $pdf = (new Parser([], $config))->parseFile($file->getRealPath());
+        $realPath = is_string($file)
+            ? (file_exists($file) ? $file : \Illuminate\Support\Facades\Storage::disk(config('filesystems.default', 'local'))->path($file))
+            : $file->getRealPath();
+
+        if (! file_exists($realPath)) {
+            throw new PdfDocumentRejected('Berkas PDF tidak ditemukan pada penyimpanan.');
+        }
+
+        $pdf = (new Parser([], $config))->parseFile($realPath);
         $pagesList = $pdf->getPages();
         $pages = count($pagesList);
 

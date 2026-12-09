@@ -57,12 +57,18 @@ class GeminiLanguageModelProvider implements LanguageModel
         if (isset($options['max_output_tokens'])) {
             $generationConfig['maxOutputTokens'] = (int) $options['max_output_tokens'];
         }
+        if (! empty($options['json_mode']) || ! empty($options['response_schema'])) {
+            $generationConfig['responseMimeType'] = 'application/json';
+            if (! empty($options['response_schema'])) {
+                $generationConfig['responseSchema'] = $options['response_schema'];
+            }
+        }
         if (! empty($generationConfig)) {
             $payload['generationConfig'] = $generationConfig;
         }
 
         $endpoint = "{$baseUrl}/models/{$model}:generateContent?key={$apiKey}";
-        $maxAttempts = 2;
+        $maxAttempts = max(1, (int) ($options['max_attempts'] ?? 2));
         $lastException = null;
 
         for ($attempt = 1; $attempt <= $maxAttempts; $attempt++) {
