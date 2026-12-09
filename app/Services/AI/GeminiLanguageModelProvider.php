@@ -25,7 +25,7 @@ class GeminiLanguageModelProvider implements LanguageModel
 
         $baseUrl = rtrim((string) config('services.gemini.base_url', 'https://generativelanguage.googleapis.com/v1beta'), '/');
         $apiKey = trim((string) config('services.gemini.api_key'));
-        $model = (string) ($options['model'] ?? config('services.gemini.model', 'gemini-2.5-flash'));
+        $model = (string) ($options['model'] ?? config('services.gemini.model', 'gemini-3.5-flash-lite'));
         $timeout = (int) ($options['timeout'] ?? config('ai.limits.timeout_seconds', 60));
 
         $contents = [];

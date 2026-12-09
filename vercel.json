@@ -69,7 +69,7 @@
     "AI_PROVIDER": "cascade",
     "OPENROUTER_MODEL": "openrouter/free",
     "OPENROUTER_BASE_URL": "https://openrouter.ai/api/v1",
-    "GEMINI_MODEL": "gemini-2.5-flash",
+    "GEMINI_MODEL": "gemini-3.5-flash-lite",
     "AI_CASCADE_TIMEOUT": "12",
     "AI_REQUESTS_PER_DAY": "30",
     "AI_MESSAGE_CHARACTERS": "1200",

@@ -26,8 +26,8 @@ class AiSecurityAndLimitsTest extends TestCase
 
         $this->assertIsArray($vercelConfig);
         $this->assertSame('database', $vercelConfig['env']['CACHE_STORE'] ?? null);
-        $this->assertSame('gemini-2.5-flash', $vercelConfig['env']['GEMINI_MODEL'] ?? null);
-        $this->assertSame('gemini-2.5-flash', config('services.gemini.model'));
+        $this->assertSame('gemini-3.5-flash-lite', $vercelConfig['env']['GEMINI_MODEL'] ?? null);
+        $this->assertSame('gemini-3.5-flash-lite', config('services.gemini.model'));
     }
 
     public function test_cascade_provider_uses_single_attempt_and_fails_over_cleanly(): void
