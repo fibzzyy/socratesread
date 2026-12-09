@@ -340,6 +340,52 @@
                     </button>
                 </form>
 
+                @if (config('auth.demo_instant_login'))
+                    <div class="mt-6">
+                        <div class="relative flex items-center py-2">
+                            <div class="grow border-t border-slate-200"></div>
+                            <span class="mx-3 shrink-0 text-xs font-medium text-slate-400">atau masuk instan (mode demo)</span>
+                            <div class="grow border-t border-slate-200"></div>
+                        </div>
+
+                        <div class="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                            <form method="POST" action="{{ route('login.demo') }}">
+                                @csrf
+                                <input type="hidden" name="role" value="student">
+                                <button
+                                    type="submit"
+                                    class="group flex w-full items-center gap-2.5 rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 text-left transition-all hover:border-blue-300 hover:bg-blue-50/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/30 active:scale-[0.99] active:bg-blue-50"
+                                >
+                                    <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white text-blue-600 ring-1 ring-slate-200/80 transition-colors group-hover:ring-blue-200">
+                                        <span class="sr-field-icon text-[18px]" aria-hidden="true">school</span>
+                                    </span>
+                                    <span class="min-w-0">
+                                        <span class="block truncate text-xs font-semibold text-slate-800 group-hover:text-blue-700">Siswa Demo</span>
+                                        <span class="block truncate text-[11px] text-slate-500">Aulia Pratama</span>
+                                    </span>
+                                </button>
+                            </form>
+
+                            <form method="POST" action="{{ route('login.demo') }}">
+                                @csrf
+                                <input type="hidden" name="role" value="teacher">
+                                <button
+                                    type="submit"
+                                    class="group flex w-full items-center gap-2.5 rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 text-left transition-all hover:border-blue-300 hover:bg-blue-50/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/30 active:scale-[0.99] active:bg-blue-50"
+                                >
+                                    <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white text-blue-600 ring-1 ring-slate-200/80 transition-colors group-hover:ring-blue-200">
+                                        <span class="sr-field-icon text-[18px]" aria-hidden="true">badge</span>
+                                    </span>
+                                    <span class="min-w-0">
+                                        <span class="block truncate text-xs font-semibold text-slate-800 group-hover:text-blue-700">Guru Demo</span>
+                                        <span class="block truncate text-[11px] text-slate-500">Budi Raharjo, M.Pd.</span>
+                                    </span>
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+                @endif
+
                 <!-- Footer -->
                 <div class="mt-8 border-t border-slate-100 pt-6 text-center">
                     <p class="text-xs text-slate-500">

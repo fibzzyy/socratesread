@@ -8,6 +8,7 @@ use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
@@ -50,11 +51,20 @@ class AuthenticatedSessionController extends Controller
                 'otp_code' => $otp,
                 'otp_expires_at' => now()->addMinutes(15),
             ]);
+            Cache::forget("otp:attempts:email_verify:{$user->id}");
 
             try {
                 Mail::to($user->email)->send(new VerifyEmailOtpMail($user, $otp));
             } catch (\Throwable $e) {
                 Log::error('Gagal mengirim email OTP login: ' . $e->getMessage());
+                $user->update([
+                    'otp_code' => null,
+                    'otp_expires_at' => null,
+                ]);
+
+                return back()
+                    ->withInput($request->only('email'))
+                    ->withErrors(['email' => 'Gagal mengirim kode OTP verifikasi ke email Anda. Silakan coba beberapa saat lagi.']);
             }
 
             $request->session()->put('pending_user_id', $user->id);
@@ -63,6 +73,65 @@ class AuthenticatedSessionController extends Controller
         }
 
         Auth::login($user, $request->boolean('remember'));
+        $request->session()->regenerate();
+
+        return redirect()->route($user->role === 'teacher' ? 'teacher.dashboard' : 'dashboard');
+    }
+
+    public function demoLogin(Request $request): RedirectResponse
+    {
+        abort_unless(config('auth.demo_instant_login'), 403);
+
+        $validated = $request->validate([
+            'role' => ['required', 'in:student,teacher'],
+        ]);
+
+        $role = $validated['role'];
+        $currentYear = (int) date('Y');
+
+        $demoProfiles = [
+            'teacher' => [
+                'email' => (string) config('auth.demo_accounts.teacher', 'guru.demo@socratesread.id'),
+                'attributes' => [
+                    'name' => 'Budi Raharjo, M.Pd.',
+                    'password' => Hash::make('password123'),
+                    'role' => 'teacher',
+                    'school_origin' => 'SMA Negeri 1 Jakarta',
+                    'nip_nuptk' => '198503152010011002',
+                    'teacher_identifier_type' => 'nuptk',
+                    'nisn' => null,
+                    'email_verified_at' => now(),
+                ],
+            ],
+            'student' => [
+                'email' => (string) config('auth.demo_accounts.student', 'siswa.demo@socratesread.id'),
+                'attributes' => [
+                    'name' => 'Aulia Pratama',
+                    'password' => Hash::make('password123'),
+                    'role' => 'student',
+                    'school_origin' => 'SMA Negeri 1 Jakarta',
+                    'nip_nuptk' => null,
+                    'nisn' => '0081234567',
+                    'entry_grade' => 10,
+                    'enrollment_year' => $currentYear,
+                    'graduation_year' => $currentYear + 2,
+                    'email_verified_at' => now(),
+                ],
+            ],
+        ];
+
+        $profile = $demoProfiles[$role];
+
+        $user = User::firstOrCreate(
+            ['email' => $profile['email']],
+            $profile['attributes']
+        );
+
+        if ($user->email_verified_at === null) {
+            $user->update(['email_verified_at' => now()]);
+        }
+
+        Auth::login($user);
         $request->session()->regenerate();
 
         return redirect()->route($user->role === 'teacher' ? 'teacher.dashboard' : 'dashboard');
