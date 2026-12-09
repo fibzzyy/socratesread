@@ -20,6 +20,8 @@ return [
 
     'resend' => [
         'key' => env('RESEND_API_KEY'),
+        'endpoint' => env('RESEND_API_ENDPOINT', 'https://api.resend.com/emails'),
+        'timeout' => (int) env('RESEND_TIMEOUT', 10),
     ],
 
     'ses' => [

@@ -3,6 +3,7 @@
 namespace App\Providers;
 
 use App\Mail\Transport\BrevoTransport;
+use App\Mail\Transport\ResendTransport;
 use App\Services\AI\CascadeLanguageModelProvider;
 use App\Services\AI\Contracts\LanguageModel;
 use App\Services\AI\GeminiLanguageModelProvider;
@@ -57,6 +58,12 @@ class AppServiceProvider extends ServiceProvider
             (string) config('services.brevo.api_key', ''),
             (string) config('services.brevo.endpoint', 'https://api.brevo.com/v3/smtp/email'),
             (int) config('services.brevo.timeout', 10),
+        ));
+
+        Mail::extend('resend', fn (array $config = []) => new ResendTransport(
+            (string) config('services.resend.key', ''),
+            (string) config('services.resend.endpoint', 'https://api.resend.com/emails'),
+            (int) config('services.resend.timeout', 10),
         ));
 
         $this->configureRateLimiting();
