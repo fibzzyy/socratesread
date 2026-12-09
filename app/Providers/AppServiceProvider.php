@@ -2,12 +2,14 @@
 
 namespace App\Providers;
 
+use App\Mail\Transport\BrevoTransport;
 use App\Services\AI\CascadeLanguageModelProvider;
 use App\Services\AI\Contracts\LanguageModel;
 use App\Services\AI\GeminiLanguageModelProvider;
 use App\Services\AI\OpenRouterResponsesProvider;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\RateLimiter;
 use RuntimeException;
 use Illuminate\Support\ServiceProvider;
@@ -50,6 +52,12 @@ class AppServiceProvider extends ServiceProvider
         if (config('app.env') === 'production' || isset($_ENV['VERCEL']) || getenv('VERCEL')) {
             \Illuminate\Support\Facades\URL::forceScheme('https');
         }
+
+        Mail::extend('brevo', fn (array $config = []) => new BrevoTransport(
+            (string) config('services.brevo.api_key', ''),
+            (string) config('services.brevo.endpoint', 'https://api.brevo.com/v3/smtp/email'),
+            (int) config('services.brevo.timeout', 10),
+        ));
 
         $this->configureRateLimiting();
     }

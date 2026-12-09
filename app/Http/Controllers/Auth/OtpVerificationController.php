@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Auth;
 use App\Http\Controllers\Controller;
 use App\Mail\VerifyEmailOtpMail;
 use App\Models\User;
+use App\Services\OtpAttemptLimiter;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -14,6 +15,10 @@ use Illuminate\View\View;
 
 class OtpVerificationController extends Controller
 {
+    public function __construct(
+        private readonly OtpAttemptLimiter $otpAttemptLimiter,
+    ) {}
+
     public function create(Request $request): View|RedirectResponse
     {
         $userId = $request->session()->get('pending_user_id') ?? auth()->id();
@@ -51,13 +56,33 @@ class OtpVerificationController extends Controller
             return redirect()->route('login')->withErrors(['email' => 'Sesi verifikasi telah kedaluwarsa. Silakan masuk kembali.']);
         }
 
-        if ($user->otp_code !== $request->otp) {
-            return back()->withErrors(['otp' => 'Kode OTP yang Anda masukkan salah.']);
+        if (! $user->otp_code || ! $user->otp_expires_at || $user->otp_expires_at->isPast()) {
+            return back()->withErrors(['otp' => 'Kode OTP tidak valid atau telah kedaluwarsa. Silakan minta kode baru.']);
         }
 
-        if (! $user->otp_expires_at || $user->otp_expires_at->isPast()) {
-            return back()->withErrors(['otp' => 'Kode OTP telah kedaluwarsa. Silakan minta kode baru.']);
+        $scope = "email_verify:{$user->id}";
+
+        if (! hash_equals((string) $user->otp_code, (string) $request->otp)) {
+            $attempts = $this->otpAttemptLimiter->recordFailure($scope);
+
+            if ($attempts >= OtpAttemptLimiter::MAX_ATTEMPTS) {
+                $user->update([
+                    'otp_code' => null,
+                    'otp_expires_at' => null,
+                ]);
+                $this->otpAttemptLimiter->clear($scope);
+
+                return back()->withErrors([
+                    'otp' => 'Terlalu banyak percobaan OTP yang salah (5 kali). Kode OTP dibatalkan, silakan minta kode baru.',
+                ]);
+            }
+
+            return back()->withErrors([
+                'otp' => 'Kode OTP yang Anda masukkan salah. Sisa percobaan: ' . (OtpAttemptLimiter::MAX_ATTEMPTS - $attempts) . '.',
+            ]);
         }
+
+        $this->otpAttemptLimiter->clear($scope);
 
         $user->update([
             'email_verified_at' => now(),
@@ -82,6 +107,8 @@ class OtpVerificationController extends Controller
             return redirect()->route('login');
         }
 
+        $this->otpAttemptLimiter->clear("email_verify:{$user->id}");
+
         $otp = sprintf('%06d', random_int(100000, 999999));
         $user->update([
             'otp_code' => $otp,
@@ -92,6 +119,13 @@ class OtpVerificationController extends Controller
             Mail::to($user->email)->send(new VerifyEmailOtpMail($user, $otp));
         } catch (\Throwable $e) {
             Log::error('Gagal mengirim ulang OTP: ' . $e->getMessage());
+
+            $user->update([
+                'otp_code' => null,
+                'otp_expires_at' => null,
+            ]);
+
+            return back()->withErrors(['otp' => 'Gagal mengirim ulang kode OTP. Silakan coba beberapa saat lagi.']);
         }
 
         return back()->with('status', 'Kode OTP baru telah dikirimkan ke email Anda.');
