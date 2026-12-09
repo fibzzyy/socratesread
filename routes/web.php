@@ -78,6 +78,9 @@ Route::middleware('auth')->group(function () {
     Route::put('/settings/profile', [ProfileController::class, 'update'])->name('settings.profile.update');
     Route::put('/settings/password', [ProfileController::class, 'updatePassword'])->name('settings.password.update');
     Route::put('/settings/email', [ProfileController::class, 'updateEmail'])->name('settings.email.update');
+    Route::post('/settings/email/verify-otp', [ProfileController::class, 'verifyEmailOtp'])->middleware('throttle:6,1')->name('settings.email.verify');
+    Route::post('/settings/email/resend-otp', [ProfileController::class, 'resendEmailOtp'])->middleware('throttle:6,1')->name('settings.email.resend');
+    Route::post('/settings/email/cancel-otp', [ProfileController::class, 'cancelEmailOtp'])->name('settings.email.cancel');
 });
 
 Route::middleware(['auth', 'role:student'])->group(function () {
