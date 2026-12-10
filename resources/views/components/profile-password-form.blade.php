@@ -101,6 +101,9 @@
                         <p class="text-xs text-slate-600 mt-1 m-0">
                             Kami telah mengirim kode OTP ke <strong class="text-slate-900">{{ $pendingEmailChange['email'] }}</strong>. Berlaku selama 15 menit.
                         </p>
+                        <p class="mt-1.5 text-xs text-amber-800 m-0">
+                            Belum menerima email? Cek juga folder <strong class="font-semibold">Spam</strong> atau <strong class="font-semibold">Junk</strong>.
+                        </p>
                     </div>
                 </div>
 

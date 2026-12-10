@@ -39,6 +39,11 @@
                     </p>
                 </div>
 
+                <div class="mb-5 flex items-start gap-2.5 rounded-xl border border-amber-200/80 bg-amber-50/80 px-3.5 py-2.5 text-left text-xs text-amber-900" role="note">
+                    <x-icon name="triangle-alert" class="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+                    <span>Belum menemukan email OTP di kotak masuk? Silakan cek folder <strong>Spam</strong> atau <strong>Junk</strong>.</span>
+                </div>
+
                 @if (session('status'))
                     <div class="mb-5 rounded-xl border border-emerald-500/20 bg-emerald-500/10 p-3.5 text-center text-xs font-medium text-emerald-700" role="status">
                         {{ session('status') }}
