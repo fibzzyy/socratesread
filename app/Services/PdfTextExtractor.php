@@ -4,8 +4,10 @@ namespace App\Services;
 
 use App\Exceptions\PdfDocumentRejected;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Log;
 use Smalot\PdfParser\Config;
 use Smalot\PdfParser\Parser;
+use Throwable;
 
 class PdfTextExtractor
 {

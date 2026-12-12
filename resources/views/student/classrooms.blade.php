@@ -241,7 +241,11 @@
             const scanJoin = new URLSearchParams(window.location.search).get('scan') === '1';
             const hasJoinError = @json($errors->has('join_code'));
             if (scanJoin && !hasJoinError && /^[a-z0-9]{8}$/i.test(codeInput.value)) {
-                form?.requestSubmit();
+                if (typeof form?.requestSubmit === 'function') {
+                    form.requestSubmit();
+                } else {
+                    form?.submit();
+                }
             }
 
             document.addEventListener('click', async (e) => {

@@ -231,11 +231,24 @@
                             <span class="text-[10px] text-slate-400 font-semibold">⏱️ {{ $item['duration_minutes'] }}m</span>
                         </div>
                         @if ($isCompleted)
-                            <a href="{{ route('quiz.timed', ['document' => $doc->id]) }}"
-                               class="w-full inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-xs transition">
-                                <x-icon name="lock" class="w-3.5 h-3.5" />
-                                <span>Review Tantangan Socrates (Skor: {{ $item['score'] }}/100)</span>
-                            </a>
+                            <div class="space-y-1.5">
+                                <a href="{{ route('quiz.timed', ['document' => $doc->id]) }}"
+                                   class="w-full inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-xs transition">
+                                    <x-icon name="lock" class="w-3.5 h-3.5" />
+                                    <span>Review Tantangan Socrates (Skor: {{ $item['score'] }}/100)</span>
+                                </a>
+                                @if (! empty($isDemoStudent))
+                                    <form method="POST" action="{{ route('quiz.retry') }}">
+                                        @csrf
+                                        <input type="hidden" name="document_id" value="{{ $doc->id }}">
+                                        <input type="hidden" name="mode" value="timed_quiz">
+                                        <button type="submit" class="w-full inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-bold text-xs transition cursor-pointer">
+                                            <x-icon name="rotate-ccw" class="w-3.5 h-3.5" />
+                                            <span>Ulangi Tantangan</span>
+                                        </button>
+                                    </form>
+                                @endif
+                            </div>
                         @elseif ($isInProgress)
                             <a href="{{ route('quiz.timed', ['document' => $doc->id]) }}"
                                class="w-full inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold text-xs shadow-xs transition animate-pulse">

@@ -68,9 +68,9 @@
 
             <!-- Cakupan Halaman & Batas Submateri (Opsi 1) -->
             <div class="rounded-xl border border-blue-100 bg-blue-50/40 p-3.5 space-y-3">
-                <div class="flex items-center justify-between">
+                <div class="flex flex-wrap items-center justify-between gap-2">
                     <span class="text-xs font-bold text-blue-900 flex items-center gap-1.5">
-                        <x-icon name="book-open" class="w-4 h-4 text-blue-600"/>
+                        <x-icon name="book-open" class="w-4 h-4 text-blue-600 shrink-0"/>
                         Cakupan Halaman & Batas Submateri Pertemuan
                     </span>
                     <span class="text-[11px] text-blue-700 bg-blue-100/70 px-2 py-0.5 rounded-full font-medium">Pengaturan Cerdas</span>
@@ -80,7 +80,7 @@
                     <!-- Pilihan Mode Halaman -->
                     <div class="space-y-1.5">
                         <label class="text-xs font-semibold text-slate-700">Mode Pembagian Halaman</label>
-                        <div class="flex items-center gap-3">
+                        <div class="flex flex-wrap items-center gap-3">
                             <label class="inline-flex items-center gap-1.5 text-xs text-slate-700 cursor-pointer">
                                 <input type="radio" name="page_scope" value="all" checked class="text-blue-600 focus:ring-blue-500" id="scope-all">
                                 <span>Seluruh Halaman (Modul/Slide)</span>
@@ -340,8 +340,8 @@
         <div class="fixed inset-y-0 right-0 max-w-full flex pl-0 sm:pl-10">
             <div id="docModalPanel" class="w-screen max-w-lg md:max-w-xl bg-white shadow-2xl flex flex-col transform transition ease-in-out duration-300">
                 <!-- Header Drawer -->
-                <div class="flex items-center justify-between border-b border-slate-100 px-6 py-4 bg-slate-50/80">
-                    <div class="min-w-0 pr-4">
+                <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-4 sm:px-6 py-4 bg-slate-50/80">
+                    <div class="min-w-[min(220px,100%)] flex-1 pr-2">
                         <div class="flex items-center gap-2 mb-1 flex-wrap">
                             <span class="rounded bg-blue-50 px-2 py-0.5 text-[10px] font-bold text-blue-700 uppercase tracking-wider" id="modalDocCategory">KATEGORI</span>
                             <span class="rounded bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600" id="modalDocGrade">TINGKAT</span>
@@ -349,7 +349,7 @@
                         </div>
                         <h2 id="modalDocTitle" class="text-base font-bold text-slate-900 truncate">Pratinjau Materi</h2>
                     </div>
-                    <div class="flex items-center gap-2">
+                    <div class="flex items-center gap-2 shrink-0 ml-auto">
                         <button type="button" id="modalPublishToggleBtn" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition shadow-2xs cursor-pointer">
                             <x-icon name="globe" class="w-3.5 h-3.5" />
                             <span id="modalPublishToggleLabel">Terbitkan ke Siswa</span>
@@ -579,7 +579,7 @@
             </div>
 
             <!-- Footer -->
-            <div class="flex items-center justify-between border-t border-slate-200 px-6 py-4 bg-slate-50/80">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 px-4 sm:px-6 py-4 bg-slate-50/80">
                 <button type="button" id="challengeCancelBtn" class="outline-button text-xs">Batal</button>
                 <button type="button" id="btnSaveAllChallenges" class="challenge-button text-xs bg-purple-600 hover:bg-purple-700">
                     <span>Simpan Seluruh Tantangan (Skor 100 Poin)</span>
@@ -1447,7 +1447,13 @@
                     body: JSON.stringify({ question: questionText }),
                     signal,
                 });
-                if (!res.ok) return null;
+                if (!res.ok) {
+                    if (res.status === 429) {
+                        const errJson = await res.json().catch(() => ({}));
+                        notify(errJson.message || 'Terlalu banyak permintaan asisten AI. Tunggu sebentar.', 'warning');
+                    }
+                    return null;
+                }
                 return await res.json();
             };
 
@@ -1897,7 +1903,7 @@
                         contentHtml += `<p class="text-[11px] text-purple-800 bg-purple-50/70 p-2.5 rounded-lg border border-purple-100"><strong>🔑 Kunci Jawaban:</strong> ${escapeHtml(item.rubric)}</p>`;
                     } else if (!isEssay && item.options) {
                         contentHtml += `
-                            <div class="grid grid-cols-2 gap-1.5 text-[11px] text-slate-600 mt-1">
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-[11px] text-slate-600 mt-1">
                                 <span class="${item.correct_answer === 'A' ? 'font-bold text-emerald-700' : ''}">A: ${escapeHtml(item.options.A || '')}</span>
                                 <span class="${item.correct_answer === 'B' ? 'font-bold text-emerald-700' : ''}">B: ${escapeHtml(item.options.B || '')}</span>
                                 <span class="${item.correct_answer === 'C' ? 'font-bold text-emerald-700' : ''}">C: ${escapeHtml(item.options.C || '')}</span>
@@ -2025,7 +2031,13 @@
                 btnLoadSuggestions.disabled = true;
                 btnLoadSuggestions.textContent = 'Menganalisis materi...';
                 try {
-                    const res = await fetch(currentSuggestionsUrl, { credentials: 'same-origin' });
+                    const res = await fetch(currentSuggestionsUrl, {
+                        credentials: 'same-origin',
+                        headers: {
+                            'Accept': 'application/json',
+                            'X-Requested-With': 'XMLHttpRequest',
+                        },
+                    });
                     if (res.ok) {
                         const json = await res.json();
                         if (json.suggestions && json.suggestions.length > 0) {
@@ -2037,7 +2049,8 @@
                             notify('Belum ada rekomendasi yang tersedia untuk materi ini.', 'warning');
                         }
                     } else {
-                        notify('Gagal memuat rekomendasi soal.', 'error');
+                        const errJson = await res.json().catch(() => ({}));
+                        notify(errJson.message || 'Gagal memuat rekomendasi soal.', 'error');
                     }
                 } catch (err) {
                     notify('Gagal memuat rekomendasi soal esai.', 'error');
@@ -2264,26 +2277,35 @@
                 const statusBadge = document.getElementById(`proc-status-badge-${item.id}`);
 
                 const progress = item.progress ?? item.processing_progress ?? 10;
-                const step = item.step ?? item.processing_step ?? 'Memproses...';
                 const status = item.status ?? item.processing_status;
+                const step = item.step ?? item.processing_step ?? (status === 'failed'
+                    ? (item.error || item.processing_error || 'Pemrosesan AI gagal.')
+                    : 'Memproses...');
 
                 if (stepEl) stepEl.textContent = step;
                 if (pctEl) pctEl.textContent = `${progress}%`;
                 if (barEl) barEl.style.width = `${progress}%`;
 
-                if (status === 'completed' || progress >= 100) {
-                    if (statusBadge) {
-                        statusBadge.textContent = 'Siap dipelajari siswa! [Selesai] ✓';
-                        statusBadge.className = 'text-emerald-700 font-bold';
-                    }
+                if (status === 'failed') {
                     if (card) {
-                        card.classList.remove('border-blue-200', 'from-blue-50/90');
-                        card.classList.add('border-emerald-300', 'from-emerald-50/90');
+                        card.dataset.failed = '1';
+                        card.classList.remove('border-blue-200', 'from-blue-50/90', 'to-indigo-50/90');
+                        card.classList.add('border-rose-300', 'from-rose-50/90', 'to-rose-50/90');
+                        card.querySelector('.animate-ping')?.classList.add('hidden');
                     }
-                } else if (status === 'failed') {
                     if (statusBadge) {
                         statusBadge.textContent = 'Gagal: ' + (item.error || item.processing_error || 'Terjadi kesalahan');
                         statusBadge.className = 'text-rose-600 font-bold';
+                    }
+                } else if (status === 'completed' || progress >= 100) {
+                    if (card) {
+                        delete card.dataset.failed;
+                        card.classList.remove('border-blue-200', 'from-blue-50/90');
+                        card.classList.add('border-emerald-300', 'from-emerald-50/90');
+                    }
+                    if (statusBadge) {
+                        statusBadge.textContent = 'Siap dipelajari siswa! [Selesai] ✓';
+                        statusBadge.className = 'text-emerald-700 font-bold';
                     }
                 }
             };
@@ -2298,9 +2320,12 @@
                     const processingList = json.processing || [];
 
                     const existingCards = procContainer ? procContainer.querySelectorAll('.proc-card') : [];
-                    let anyActive = processingList.length > 0;
+                    let anyActive = processingList.some((p) => !document.getElementById(`proc-card-${p.id}`)?.dataset?.failed);
 
                     for (const card of existingCards) {
+                        if (card.dataset.failed === '1') {
+                            continue;
+                        }
                         const docId = card.dataset.docId;
                         const found = processingList.find(p => String(p.id) === String(docId));
                         if (found) {
@@ -2324,12 +2349,18 @@
                         }
                     }
 
-                    if (anyActive) {
+                    if (anyActive && procContainer?.querySelector('.proc-card [class*="text-blue-600"]')) {
                         pollTimer = setTimeout(pollProcessingDocuments, 2500);
+                    } else {
+                        pollTimer = null;
                     }
                 } catch (err) {
                     console.error('Polling error:', err);
-                    pollTimer = setTimeout(pollProcessingDocuments, 4000);
+                    if (procContainer?.querySelector('.proc-card [class*="text-blue-600"]')) {
+                        pollTimer = setTimeout(pollProcessingDocuments, 4000);
+                    } else {
+                        pollTimer = null;
+                    }
                 }
             };
 
@@ -2380,14 +2411,49 @@
                                     'X-Requested-With': 'XMLHttpRequest',
                                     'X-CSRF-TOKEN': token || ''
                                 }
-                            }).catch(() => {});
+                            }).then(async (procRes) => {
+                                if (!procRes.ok) {
+                                    const errJson = await procRes.json().catch(() => ({}));
+                                    const errMsg = errJson.message || 'Pemrosesan AI gagal atau melebihi batas waktu. Silakan coba lagi.';
+                                    updateProcCard({
+                                        id: json.document_id,
+                                        title,
+                                        status: 'failed',
+                                        progress: 0,
+                                        step: errMsg,
+                                        error: errMsg
+                                    });
+                                    notify(errMsg, 'error', 6000);
+                                    if (!procContainer?.querySelector('.proc-card [class*="text-blue-600"]') && pollTimer) {
+                                        clearTimeout(pollTimer);
+                                        pollTimer = null;
+                                    }
+                                }
+                            }).catch(() => {
+                                const errMsg = 'Pemrosesan AI gagal atau melebihi batas waktu. Silakan coba lagi.';
+                                updateProcCard({
+                                    id: json.document_id,
+                                    title,
+                                    status: 'failed',
+                                    progress: 0,
+                                    step: errMsg,
+                                    error: errMsg
+                                });
+                                notify(errMsg, 'error', 6000);
+                                if (!procContainer?.querySelector('.proc-card [class*="text-blue-600"]') && pollTimer) {
+                                    clearTimeout(pollTimer);
+                                    pollTimer = null;
+                                }
+                            });
                         }
 
                         uploadForm.reset();
                         notify('Materi berhasil diunggah! Athena AI sedang membaca dan menyusun kuis di latar belakang.', 'success', 5000);
 
                         if (pollTimer) clearTimeout(pollTimer);
-                        pollTimer = setTimeout(pollProcessingDocuments, 2000);
+                        if (procContainer?.querySelector('.proc-card [class*="text-blue-600"]')) {
+                            pollTimer = setTimeout(pollProcessingDocuments, 2000);
+                        }
                     } else {
                         const msg = json.message || (json.errors ? Object.values(json.errors).flat().join('<br>') : 'Gagal mengunggah materi.');
                         notify(msg, 'error', 6000);

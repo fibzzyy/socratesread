@@ -6,6 +6,12 @@
 @section('content')
     <section class="stage-heading" aria-labelledby="challenge-title"><div><p class="eyebrow">LATIHAN BERPIKIR KRITIS</p><h1 id="challenge-title">Socratic Challenge</h1><p class="welcome-subtitle">Kembangkan jawabanmu dengan bukti, alasan, dan rasa ingin tahu.</p></div><a class="back-link" href="{{ route('reading', ['document' => $session->document_id]) }}"><x-icon name="arrow-left" /> <span>Kembali ke bacaan</span></a></section>
 
+    @if (session('notice'))
+        <div class="mb-4 rounded-xl border border-blue-200 bg-blue-50/90 px-4 py-3 text-xs font-medium text-blue-900" role="status">
+            {{ session('notice') }}
+        </div>
+    @endif
+
     <div class="mb-5 flex flex-wrap items-center gap-2 border-b border-slate-200/80 pb-3" role="tablist" aria-label="Mode Tantangan">
         <a href="{{ route('challenge', ['session' => $session->id]) }}" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition {{ request()->routeIs('challenge') ? 'bg-purple-600 text-white shadow-xs' : 'bg-slate-100 text-slate-700 hover:bg-slate-200/80' }}" role="tab" aria-selected="true">
             <x-icon name="circle-help" class="w-4 h-4" />
@@ -34,13 +40,25 @@
                     <p class="text-xs text-emerald-700 mt-0.5">Diselesaikan pada {{ $session->completed_at ? $session->completed_at->locale('id')->translatedFormat('d F Y, H:i') : 'sebelumnya' }}. Untuk menjaga integritas pengerjaan, jawaban telah disimpan permanen dan tidak dapat diubah lagi.</p>
                 </div>
             </div>
-            <span class="inline-flex items-center gap-1.5 self-start sm:self-center px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-200/60 text-emerald-800 shrink-0">
-                <x-icon name="shield-check" class="w-3.5 h-3.5" /> Terkunci (Mode Review)
-            </span>
+            <div class="flex flex-wrap items-center gap-2 self-start sm:self-center shrink-0">
+                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-200/60 text-emerald-800">
+                    <x-icon name="shield-check" class="w-3.5 h-3.5" /> Terkunci (Mode Review)
+                </span>
+                @if ($canRetryDemo)
+                    <form method="POST" action="{{ route('challenge.retry') }}">
+                        @csrf
+                        <input type="hidden" name="session_id" value="{{ $session->id }}">
+                        <button type="submit" class="inline-flex items-center gap-1.5 rounded-lg border border-emerald-700 bg-emerald-700 px-3 py-1.5 text-xs font-bold text-white shadow-xs transition hover:bg-emerald-800 cursor-pointer">
+                            <x-icon name="rotate-ccw" class="w-3.5 h-3.5" />
+                            <span>Ulangi Tantangan</span>
+                        </button>
+                    </form>
+                @endif
+            </div>
         </div>
     @endif
 
-    <section class="challenge-intro"><div class="challenge-intro-mark"><x-icon name="circle-help" /></div><div><p class="section-overline">BERDASARKAN BACAANMU</p><h2>{{ $session->document->title }}</h2><p>{{ $questions->count() }} pertanyaan · sekitar 5 menit</p></div><span class="challenge-points">{{ $isLocked ? 'Sudah Selesai' : 'Latihan membaca' }}</span></section>
+    <section class="challenge-intro flex-wrap sm:flex-nowrap"><div class="challenge-intro-mark"><x-icon name="circle-help" /></div><div class="min-w-0 flex-1 basis-[180px]"><p class="section-overline">BERDASARKAN BACAANMU</p><h2 class="break-words">{{ $session->document->title }}</h2><p>{{ $questions->count() }} pertanyaan · sekitar 5 menit</p></div><span class="challenge-points shrink-0">{{ $isLocked ? 'Sudah Selesai' : 'Latihan membaca' }}</span></section>
 
     <div class="challenge-layout" data-challenge data-session-id="{{ $session->id }}" data-is-locked="{{ $isLocked ? '1' : '0' }}" data-answer-url="{{ route('challenge.answer') }}" data-complete-url="{{ route('challenge.complete') }}">
         <section class="panel question-panel" aria-labelledby="question-heading">
@@ -126,7 +144,7 @@
                     </button>
                 </div>
             </div>
-            <div class="challenge-complete" data-complete hidden><span class="complete-mark"><x-icon name="check" /></span><p class="section-overline">TANTANGAN SELESAI</p><h2>Kamu sudah berpikir lebih dalam.</h2><p>Jawabanmu telah tersimpan permanen dan terkunci untuk penilaian guru.</p><a class="challenge-button" href="{{ route('progress') }}">Lihat progress <x-icon name="arrow-right" /></a></div>
+            <div class="challenge-complete" data-complete hidden><span class="complete-mark"><x-icon name="check" /></span><p class="section-overline">TANTANGAN SELESAI</p><h2>Kamu sudah berpikir lebih dalam.</h2><p>Jawabanmu telah tersimpan permanen dan terkunci untuk penilaian guru.</p><div class="flex flex-wrap items-center justify-center gap-3"><a class="challenge-button" href="{{ route('progress') }}">Lihat progress <x-icon name="arrow-right" /></a>@if ($isDemoStudent)<form method="POST" action="{{ route('challenge.retry') }}">@csrf<input type="hidden" name="session_id" value="{{ $session->id }}"><button type="submit" class="outline-button inline-flex items-center gap-1.5 cursor-pointer"><x-icon name="rotate-ccw" class="w-4 h-4" /><span>Ulangi Tantangan</span></button></form>@endif</div></div>
         </section>
         <aside class="challenge-side"><section class="panel thinking-panel"><p class="section-overline">KERANGKA BERPIKIR</p><h2>Buat jawabanmu kuat</h2><div class="thinking-step"><span class="thinking-number">01</span><div><strong>Sampaikan gagasan</strong><p>Apa yang kamu pikirkan?</p></div></div><div class="thinking-step"><span class="thinking-number">02</span><div><strong>Temukan bukti</strong><p>Bagian mana yang mendukungnya?</p></div></div><div class="thinking-step"><span class="thinking-number">03</span><div><strong>Jelaskan alasan</strong><p>Mengapa bukti itu penting?</p></div></div><div class="thinking-note"><x-icon name="triangle-alert" /><span>Di latihan ini, kita berlatih menjelaskan pemikiran—bukan mencari satu jawaban sempurna.</span></div></section><section class="panel challenge-session"><span class="session-mini-icon"><x-icon name="clock" /></span><span><strong>Waktu latihan</strong><small>5 menit · santai saja</small></span></section></aside>
     </div>

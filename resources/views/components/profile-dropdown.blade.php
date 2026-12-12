@@ -38,7 +38,7 @@
     </button>
 
     {{-- Dropdown Menu Content (shadcn/ui Popover & DropdownMenu spec) --}}
-    <div class="profile-dropdown-menu absolute right-0 top-full mt-2 w-[calc(100vw-2rem)] sm:w-80 max-w-[340px] max-h-[calc(100vh-5rem)] overflow-y-auto bg-white rounded-2xl shadow-2xl shadow-slate-900/15 border border-slate-200/80 ring-1 ring-slate-900/5 z-50 transform transition-all duration-150 origin-top-right opacity-0 scale-95 pointer-events-none"
+    <div class="profile-dropdown-menu absolute right-0 top-full mt-2 w-[min(320px,calc(100vw-1.5rem))] sm:w-80 max-w-[340px] max-h-[calc(100vh-5rem)] overflow-y-auto bg-white rounded-2xl shadow-2xl shadow-slate-900/15 border border-slate-200/80 ring-1 ring-slate-900/5 z-50 transform transition-all duration-150 origin-top-right opacity-0 scale-95 pointer-events-none"
          role="menu"
          aria-orientation="vertical"
          tabindex="-1"
@@ -218,6 +218,18 @@
                 const getMenuItems = () => Array.from(panel.querySelectorAll('[role="menuitem"]'));
 
                 const openMenu = () => {
+                    panel.style.right = '';
+                    const containerRight = container.getBoundingClientRect().right;
+                    const panelWidth = panel.offsetWidth || Math.min(320, window.innerWidth - 24);
+                    const projectedLeft = containerRight - panelWidth;
+                    if (projectedLeft < 12) {
+                        const maxShiftRight = Math.max(0, window.innerWidth - 12 - containerRight);
+                        const shift = Math.min(12 - projectedLeft, maxShiftRight);
+                        if (shift > 0) {
+                            panel.style.right = `-${shift}px`;
+                        }
+                    }
+
                     panel.classList.remove('opacity-0', 'scale-95', 'pointer-events-none');
                     panel.classList.add('opacity-100', 'scale-100', 'pointer-events-auto');
                     trigger.setAttribute('aria-expanded', 'true');
@@ -233,6 +245,7 @@
                 const closeMenu = (restoreFocus = true) => {
                     panel.classList.add('opacity-0', 'scale-95', 'pointer-events-none');
                     panel.classList.remove('opacity-100', 'scale-100', 'pointer-events-auto');
+                    panel.style.right = '';
                     trigger.setAttribute('aria-expanded', 'false');
                     if (chevron) chevron.classList.remove('rotate-180');
 

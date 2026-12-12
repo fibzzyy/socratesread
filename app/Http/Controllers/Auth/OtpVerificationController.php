@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Mail\VerifyEmailOtpMail;
 use App\Models\User;
 use App\Services\OtpAttemptLimiter;
+use App\Support\ClassroomJoinRedirect;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -32,7 +33,7 @@ class OtpVerificationController extends Controller
             if (! auth()->check()) {
                 Auth::login($user);
             }
-            return redirect()->route($user->role === 'teacher' ? 'teacher.dashboard' : 'dashboard');
+            return redirect()->to(ClassroomJoinRedirect::resolve($request, $user));
         }
 
         return view('auth.verify-otp', [
@@ -94,8 +95,8 @@ class OtpVerificationController extends Controller
         Auth::login($user);
         $request->session()->regenerate();
 
-        $destination = $user->role === 'teacher' ? 'teacher.dashboard' : 'dashboard';
-        return redirect()->route($destination)->with('status', 'Email berhasil diverifikasi! Selamat datang di SocratesRead.');
+        return redirect()->to(ClassroomJoinRedirect::resolve($request, $user))
+            ->with('status', 'Email berhasil diverifikasi! Selamat datang di SocratesRead.');
     }
 
     public function resend(Request $request): RedirectResponse

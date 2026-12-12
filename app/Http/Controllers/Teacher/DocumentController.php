@@ -118,6 +118,16 @@ class DocumentController extends Controller
             return back()->withErrors(['file' => 'PDF belum berhasil disimpan. Silakan coba lagi.'])->withInput();
         }
 
+        $preExtractedText = null;
+        if (! $request->filled('curated_body')) {
+            try {
+                $extracted = $extractor->extract($request->file('file'), $pageStart, $pageEnd, $lastHeading, $startHeading, $title);
+                $preExtractedText = $extracted['text'];
+            } catch (Throwable $e) {
+                Log::warning('Pre-extraction in store() skipped, will retry in job.', ['error' => $e->getMessage()]);
+            }
+        }
+
         $enableTeacherChallenges = $request->has('has_teacher_challenges_toggle')
             ? $request->boolean('enable_teacher_challenges')
             : ($request->has('enable_teacher_challenges') ? $request->boolean('enable_teacher_challenges') : true);
@@ -130,6 +140,7 @@ class DocumentController extends Controller
             'last_subtopic_heading' => $lastHeading,
             'enable_teacher_challenges' => $enableTeacherChallenges,
             'curated_body' => $request->filled('curated_body') ? trim($request->string('curated_body')->toString()) : null,
+            'extracted_text' => $preExtractedText,
         ];
 
         $quizMinutes = max(1, min(180, (int) ($request->input('quiz_duration_minutes') ?: 15)));

@@ -210,10 +210,12 @@ PROMPT;
         }
 
         if ($selectedClass && $selectedClass->target_grade) {
-            $docsQuery->where(function ($q) use ($selectedClass) {
+            $gradeStr = (string) $selectedClass->target_grade;
+            $docsQuery->where(function ($q) use ($gradeStr) {
                 $q->whereNull('target_grade')
-                  ->orWhere('target_grade', 0)
-                  ->orWhere('target_grade', $selectedClass->target_grade);
+                  ->orWhere('target_grade', '')
+                  ->orWhere('target_grade', 'all')
+                  ->orWhere('target_grade', $gradeStr);
             });
         }
 

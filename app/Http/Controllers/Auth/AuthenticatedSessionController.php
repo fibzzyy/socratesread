@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Auth;
 use App\Http\Controllers\Controller;
 use App\Mail\VerifyEmailOtpMail;
 use App\Models\User;
+use App\Support\ClassroomJoinRedirect;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -79,7 +80,7 @@ class AuthenticatedSessionController extends Controller
         Auth::login($user, $request->boolean('remember'));
         $request->session()->regenerate();
 
-        return redirect()->route($user->role === 'teacher' ? 'teacher.dashboard' : 'dashboard');
+        return redirect()->to(ClassroomJoinRedirect::resolve($request, $user));
     }
 
     public function demoLogin(Request $request): RedirectResponse
@@ -134,7 +135,7 @@ class AuthenticatedSessionController extends Controller
         Auth::login($user);
         $request->session()->regenerate();
 
-        return redirect()->route($user->role === 'teacher' ? 'teacher.dashboard' : 'dashboard');
+        return redirect()->to(ClassroomJoinRedirect::resolve($request, $user));
     }
 
     public function destroy(Request $request): RedirectResponse

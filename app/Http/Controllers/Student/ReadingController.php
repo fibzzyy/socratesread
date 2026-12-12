@@ -294,9 +294,7 @@ class ReadingController extends Controller
         $data = $request->validate([
             'session_id' => ['required', 'integer'],
             'message' => ['required', 'string', 'max:'.(int) $limits['message_characters']],
-            'history' => ['sometimes', 'array', 'max:'.(int) $limits['history_turns']],
-            'history.*.role' => ['required', 'string', 'in:user,assistant'],
-            'history.*.content' => ['required', 'string', 'max:'.(int) $limits['history_characters']],
+            'history' => ['sometimes', 'array'],
         ]);
 
         $session = ReadingSession::query()

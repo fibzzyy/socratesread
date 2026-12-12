@@ -93,10 +93,12 @@ Route::middleware(['auth', 'role:student'])->group(function () {
     Route::get('/challenge', [ChallengeController::class, 'show'])->name('challenge');
     Route::post('/challenge/answer', [ChallengeController::class, 'saveAnswer'])->middleware('throttle:ai-student-eval')->name('challenge.answer');
     Route::post('/challenge/complete', [ChallengeController::class, 'complete'])->name('challenge.complete');
+    Route::post('/challenge/retry', [ChallengeController::class, 'retry'])->name('challenge.retry');
     Route::get('/quiz', [QuizController::class, 'index'])->name('quiz.index');
     Route::get('/quiz/timed/{document?}', [QuizController::class, 'timed'])->whereNumber('document')->name('quiz.timed');
     Route::get('/quiz/practice/{document?}', [QuizController::class, 'practice'])->whereNumber('document')->name('quiz.practice');
     Route::post('/quiz/submit', [QuizController::class, 'submit'])->name('quiz.submit');
+    Route::post('/quiz/retry', [QuizController::class, 'retry'])->name('quiz.retry');
     Route::get('/progress', ProgressController::class)->name('progress');
     Route::get('/achievements', [AchievementController::class, 'index'])->name('achievements');
     Route::get('/teacher-challenges/{document}', [StudentTeacherChallengeController::class, 'show'])->whereNumber('document')->name('student.teacher-challenges.show');

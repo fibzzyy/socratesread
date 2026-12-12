@@ -71,28 +71,34 @@ class ProcessDocumentAiJob implements ShouldQueue
             $title = trim($document->title);
             $category = trim((string) $document->category);
 
-            $filePath = $document->source_file_path;
-            if (! is_string($filePath) || $filePath === '') {
-                throw new \RuntimeException('Lokasi berkas PDF tidak ditemukan.');
-            }
+            $curatedBody = trim((string) ($this->options['curated_body'] ?? ''));
+            $preExtractedText = trim((string) ($this->options['extracted_text'] ?? ''));
 
-            $extracted = $extractor->extract(
-                $filePath,
-                $pageStart,
-                $pageEnd,
-                $lastHeading,
-                $startHeading,
-                $title
-            );
+            if ($curatedBody !== '') {
+                $sourceText = $curatedBody;
+            } elseif ($preExtractedText !== '') {
+                $sourceText = $preExtractedText;
+            } else {
+                $filePath = $document->source_file_path;
+                if (! is_string($filePath) || $filePath === '') {
+                    throw new \RuntimeException('Lokasi berkas PDF tidak ditemukan.');
+                }
+
+                $extracted = $extractor->extract(
+                    $filePath,
+                    $pageStart,
+                    $pageEnd,
+                    $lastHeading,
+                    $startHeading,
+                    $title
+                );
+                $sourceText = $extracted['text'];
+            }
 
             $document->update([
                 'processing_progress' => 35,
                 'processing_step' => 'Analisis konsep kunci Taksonomi Bloom (C1–C5)... [35%]',
             ]);
-
-            $sourceText = ! empty($this->options['curated_body'])
-                ? trim((string) $this->options['curated_body'])
-                : $extracted['text'];
 
             $isSparse = $aiProcessor->isSparseOutline($sourceText);
             $processed = $aiProcessor->process($sourceText, $title, $category);

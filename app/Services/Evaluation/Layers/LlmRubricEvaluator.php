@@ -125,7 +125,8 @@ INSTRUCTIONS;
         $rawOutput = $this->languageModel->respond($messages, $instructions, [
             'temperature' => 0.0,
             'max_output_tokens' => 800,
-            'timeout' => 25,
+            'timeout' => 12,
+            'json_mode' => true,
         ]);
 
         $cleanText = preg_replace('/<think>[\s\S]*?<\/think>/u', '', (string) $rawOutput) ?? (string) $rawOutput;
@@ -163,6 +164,10 @@ INSTRUCTIONS;
             )
             : [];
 
+        $resolvedProvider = $this->languageModel instanceof \App\Services\AI\CascadeLanguageModelProvider
+            ? ($this->languageModel->getLastUsedProvider() ?? 'cascade')
+            : (string) config('ai.provider');
+
         return new EvaluationResult(
             passed: $score >= 60,
             score: $score,
@@ -181,8 +186,8 @@ INSTRUCTIONS;
                 'layer_2_similarity' => $layer2,
                 'matched_spans' => $matchedSpans,
                 'layer_3_llm' => [
-                    'provider' => config('ai.provider'),
-                    'model' => config('ai.provider') === 'gemini'
+                    'provider' => $resolvedProvider,
+                    'model' => (stripos($resolvedProvider, 'gemini') !== false)
                         ? config('services.gemini.model')
                         : config('services.openrouter.model'),
                     'temperature' => 0,

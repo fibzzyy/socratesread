@@ -71,7 +71,7 @@
         @forelse ($classrooms as $classroom)
             <article class="panel classroom-card">
                 <div class="classroom-card-heading flex items-start justify-between gap-3">
-                    <div>
+                    <div class="min-w-0">
                         <div class="classroom-card-labels">
                             <span class="classroom-grade-label">{{ $classroom->targetGradeLabel() }}</span>
                             @if ($classroom->is_active)
@@ -101,9 +101,9 @@
                     <div class="flex flex-wrap sm:flex-nowrap items-center justify-between gap-2.5 rounded-xl border border-blue-100 bg-blue-50/40 px-3.5 py-2.5">
                         <strong class="min-w-0 truncate font-mono text-base font-bold tracking-[.18em] {{ $classroom->is_active ? 'text-slate-900' : 'text-slate-400 line-through' }}">{{ $classroom->join_code }}</strong>
                         @if ($classroom->is_active)
-                            <button type="button" class="outline-button inline-flex min-h-9 min-w-0 shrink-0 items-center justify-center gap-1.5 px-2.5 text-xs font-medium" data-copy-join-link="{{ url('/classrooms?join_code='.$classroom->join_code) }}" aria-label="Salin tautan untuk bergabung ke kelas {{ $classroom->name }}">
+                            <button type="button" class="outline-button inline-flex min-h-9 min-w-0 shrink-0 items-center justify-center gap-1.5 px-2.5 text-xs font-medium" data-copy-join-code="{{ $classroom->join_code }}" aria-label="Salin kode gabung untuk kelas {{ $classroom->name }}">
                                 <x-icon name="copy" class="size-3.5 shrink-0" />
-                                <span data-copy-label>Salin tautan</span>
+                                <span data-copy-label>Salin kode</span>
                             </button>
                         @else
                             <span class="text-xs font-medium text-amber-600">Kelas nonaktif</span>
@@ -123,7 +123,7 @@
                         </button>
                     </details>
                     <dialog id="class-qr-presentation-{{ $classroom->id }}" class="m-auto h-[96vh] w-[96vw] max-w-none border-0 bg-white p-0 text-slate-900 backdrop:bg-slate-950/80" data-qr-presentation>
-                        <div class="relative flex h-full flex-col items-center justify-center gap-3 px-5 py-8 text-center sm:gap-5">
+                        <div class="relative flex min-h-full flex-col items-center justify-center gap-3 px-5 pb-8 pt-16 text-center sm:gap-5 sm:pt-20">
                             <div class="absolute right-4 top-4 flex items-center gap-2 sm:right-6 sm:top-6">
                                 <button type="button" class="rounded-md border border-slate-200 px-3 py-2 text-sm text-slate-700 hover:bg-slate-50" data-qr-fullscreen>Layar penuh</button>
                                 <button type="button" class="rounded-md border border-slate-200 px-3 py-2 text-sm text-slate-700 hover:bg-slate-50" data-close-qr-presentation>Tutup</button>
@@ -220,17 +220,17 @@
 @push('scripts')
 <script>
 (() => {
-    document.querySelectorAll('[data-copy-join-link]').forEach((button) => {
+    document.querySelectorAll('[data-copy-join-code]').forEach((button) => {
         button.addEventListener('click', async () => {
             const label = button.querySelector('[data-copy-label]');
             const originalLabel = label.textContent;
-            const link = button.dataset.copyJoinLink;
+            const code = button.dataset.copyJoinCode;
 
             try {
-                await navigator.clipboard.writeText(link);
+                await navigator.clipboard.writeText(code);
             } catch {
                 const input = document.createElement('textarea');
-                input.value = link;
+                input.value = code;
                 input.setAttribute('readonly', '');
                 input.style.position = 'fixed';
                 input.style.opacity = '0';
@@ -240,7 +240,7 @@
                 input.remove();
             }
 
-            label.textContent = 'Tautan tersalin';
+            label.textContent = 'Kode tersalin';
             button.classList.add('!border-emerald-300', '!text-emerald-700', '!bg-emerald-50');
             window.setTimeout(() => {
                 label.textContent = originalLabel;

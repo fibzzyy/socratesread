@@ -32,28 +32,30 @@
 }
 .teacher-dashboard-page > .main-content > .topbar {
     position: sticky;
-    z-index: 1100;
+    z-index: 30;
     overflow: visible;
 }
 .teacher-dashboard-page > .main-content > .page-content {
-    z-index: 1;
+    z-index: auto;
     overflow: visible;
     padding-top: 12px;
 }
 .teacher-dashboard-page .profile-dropdown-container {
     position: relative;
-    z-index: 1101;
+    z-index: 31;
 }
 .teacher-dashboard-page .profile-dropdown-menu {
     position: absolute;
     top: calc(100% + 10px);
     right: 0;
-    z-index: 1200;
+    z-index: 40;
     margin-top: 0;
 }
 
 /* Align the teacher topbar controls on one clean baseline. */
-.teacher-app-shell > .main-content > .topbar { padding-inline: clamp(24px, 3vw, 40px); }
+@media (min-width: 768px) {
+    .teacher-app-shell > .main-content > .topbar { padding-inline: clamp(24px, 3vw, 40px); }
+}
 .teacher-app-shell .topbar-actions { gap: 10px; }
 .teacher-app-shell .topbar-actions .today-label {
     display: inline-flex;
@@ -269,7 +271,7 @@
     background: transparent;
 }
 .teacher-app-shell .teacher-document-icon .lucide-icon { width: 18px; height: 18px; }
-.teacher-app-shell .teacher-document-copy { gap: 5px; }
+.teacher-app-shell .teacher-document-copy { min-width: 0; gap: 5px; }
 .teacher-app-shell .teacher-document-heading { min-width: 0; }
 .teacher-app-shell .teacher-document-copy strong {
     display: block;
@@ -295,10 +297,12 @@
 }
 .teacher-app-shell .teacher-document-actions {
     display: flex;
+    min-width: 0;
+    max-width: 100%;
     align-items: center;
     justify-content: flex-end;
     gap: 7px;
-    flex-wrap: nowrap;
+    flex-wrap: wrap;
 }
 .teacher-app-shell .teacher-document-action {
     min-height: 34px;
@@ -320,6 +324,7 @@
 .teacher-app-shell .teacher-document-quiz-settings {
     display: flex;
     min-height: 34px;
+    max-width: 100%;
     align-items: center;
     gap: 6px;
     padding: 0;
@@ -339,7 +344,11 @@
     background-color: #fff;
     font: 500 12px/1.2 var(--font-body);
 }
-.teacher-app-shell .teacher-document-quiz-select[name="quiz_question_count"] { width: 160px; min-width: 160px; }
+.teacher-app-shell .teacher-document-quiz-select[name="quiz_question_count"] {
+    width: 160px;
+    min-width: min(160px, 100%);
+    max-width: 100%;
+}
 .teacher-app-shell .teacher-document-delete {
     display: inline-flex;
     min-height: 34px;
@@ -356,11 +365,17 @@
 }
 .teacher-app-shell .teacher-document-delete:hover { color: #862f2f; background: #fff5f5; }
 .teacher-app-shell .teacher-document-delete .lucide-icon { width: 14px; height: 14px; }
-@media (max-width: 1100px) {
+@media (max-width: 1180px) {
     .teacher-app-shell .teacher-document-row { grid-template-columns: 20px minmax(0, 1fr); }
     .teacher-app-shell .teacher-document-actions { grid-column: 2; justify-content: flex-start; }
 }
 @media (max-width: 640px) {
     .teacher-app-shell .teacher-document-actions { grid-column: 1 / -1; }
-    .teacher-app-shell .teacher-document-quiz-settings { flex-wrap: wrap; }
+    .teacher-app-shell .teacher-document-quiz-settings { flex-wrap: wrap; max-width: 100%; }
+    .teacher-app-shell .teacher-document-quiz-select[name="quiz_question_count"] {
+        width: auto;
+        min-width: min(160px, 100%);
+        max-width: 100%;
+        flex: 1 1 auto;
+    }
 }

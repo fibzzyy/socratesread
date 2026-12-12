@@ -329,7 +329,7 @@ if (panel) {
                 body: JSON.stringify({
                     session_id: Number(panel.dataset.sessionId),
                     message,
-                    history: history.slice(-6),
+                    history: history.slice(-6).map((m) => ({ role: m.role, content: String(m.content || '').slice(0, 600) })),
                 }),
             });
             const responseText = await response.text();

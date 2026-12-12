@@ -124,7 +124,7 @@ class ClassroomEnrollmentController extends Controller
         ]);
 
         if ($inserted === 0) {
-            return redirect()->route('classrooms.index')->with('notice', 'Kamu sudah tergabung di kelas ini.');
+            return redirect()->route('classrooms.index')->with('notice', 'Kamu sudah tergabung di kelas '.$classroom->name.'.');
         }
 
         return redirect()->route('classrooms.index')->with('notice', 'Berhasil bergabung dengan kelas '.$classroom->name.'.');

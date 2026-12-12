@@ -183,7 +183,7 @@
 .teacher-classrooms-page .classroom-search-form {
     display: flex;
     width: min(500px, 42vw);
-    min-width: 320px;
+    min-width: min(100%, 260px);
     flex: 0 1 auto;
     align-items: center;
     gap: 10px;
@@ -230,7 +230,7 @@
 .teacher-classrooms-page .classroom-search-form button:hover { color: #fff; background: #1e4fae; }
 .teacher-classrooms-page .classroom-search-clear { color: #61738a; font-size: 12px; text-decoration: none; white-space: nowrap; }
 .teacher-classrooms-page .classroom-search-clear:hover { color: #1d4ed8; }
-@media (max-width: 1100px) {
+@media (max-width: 1200px) {
     .teacher-classrooms-page .classroom-tabs { flex-wrap: wrap; }
     .teacher-classrooms-page .classroom-search-form { order: 3; width: 100%; max-width: 100%; min-width: 0; margin: 0; }
 }
@@ -249,6 +249,7 @@
     font-size: 13px;
     font-weight: 650;
     text-decoration: none;
+    white-space: nowrap;
     transition: border-color .2s ease, color .2s ease, background .2s ease, box-shadow .2s ease;
 }
 .teacher-classrooms-page .classroom-tab:hover { border-color: #bcd0ed; background: #f7faff; }

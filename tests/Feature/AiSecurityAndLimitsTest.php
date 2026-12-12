@@ -2,9 +2,11 @@
 
 namespace Tests\Feature;
 
+use App\Jobs\ProcessDocumentAiJob;
 use App\Models\Document;
 use App\Models\ReadingCoachMessage;
 use App\Models\ReadingSession;
+use App\Models\SocraticQuestion;
 use App\Models\StudentTeacherChallengeSubmission;
 use App\Models\TeacherChallenge;
 use App\Models\TeacherClass;
@@ -26,6 +28,7 @@ class AiSecurityAndLimitsTest extends TestCase
 
         $this->assertIsArray($vercelConfig);
         $this->assertSame('database', $vercelConfig['env']['CACHE_STORE'] ?? null);
+        $this->assertSame('sync', $vercelConfig['env']['QUEUE_CONNECTION'] ?? null);
         $this->assertSame('gemini-3.5-flash-lite', $vercelConfig['env']['GEMINI_MODEL'] ?? null);
         $this->assertSame('gemini-3.5-flash-lite', config('services.gemini.model'));
     }
@@ -367,5 +370,225 @@ class AiSecurityAndLimitsTest extends TestCase
                 'answer' => 'A',
             ])
             ->assertOk();
+    }
+
+    public function test_reading_coach_accepts_request_even_when_client_sends_long_history_items(): void
+    {
+        Config::set('ai.provider', 'openrouter');
+        Config::set('services.openrouter.api_key', 'test-api-key');
+        Config::set('services.openrouter.model', 'openrouter/free');
+        Config::set('services.openrouter.base_url', 'https://openrouter.ai/api/v1');
+
+        Http::fake([
+            'https://openrouter.ai/api/v1/chat/completions' => Http::response([
+                'choices' => [[
+                    'message' => ['content' => 'Bagus, mari cermati gagasan utama di paragraf pertama.'],
+                ]],
+            ], 200),
+        ]);
+
+        $student = User::factory()->create(['role' => 'student']);
+        $document = Document::query()->create([
+            'title' => 'Ekologi Modern',
+            'category' => 'Biologi',
+            'excerpt' => 'Pengantar ekosistem dan interaksi organisme.',
+            'body' => 'Ekosistem tersusun atas komponen biotik dan abiotik yang saling berinteraksi secara seimbang.',
+            'is_published' => true,
+            'processing_status' => 'completed',
+        ]);
+
+        $session = ReadingSession::query()->create([
+            'user_id' => $student->id,
+            'document_id' => $document->id,
+            'status' => 'in_progress',
+            'progress_percent' => 40,
+            'started_at' => now(),
+        ]);
+
+        $this->actingAs($student)
+            ->postJson(route('reading.coach'), [
+                'session_id' => $session->id,
+                'message' => 'Apa perbedaan komponen biotik dan abiotik?',
+                'history' => [
+                    ['role' => 'user', 'content' => str_repeat('a', 900)],
+                    ['role' => 'assistant', 'content' => str_repeat('b', 900)],
+                ],
+            ])
+            ->assertOk()
+            ->assertJsonPath('reply', 'Bagus, mari cermati gagasan utama di paragraf pertama.');
+    }
+
+    public function test_learning_diagnostics_includes_all_grade_and_matching_grade_documents_with_string_comparison(): void
+    {
+        Config::set('ai.provider', 'openrouter');
+        Config::set('services.openrouter.api_key', 'test-api-key');
+        Config::set('services.openrouter.model', 'openrouter/free');
+        Config::set('services.openrouter.base_url', 'https://openrouter.ai/api/v1');
+
+        Http::fake([
+            'https://openrouter.ai/api/v1/chat/completions' => Http::response([
+                'choices' => [[
+                    'message' => ['content' => 'Analisis diagnostik lintas jenjang dan kelas 11 selesai.'],
+                ]],
+            ], 200),
+        ]);
+
+        $teacher = User::factory()->create(['role' => 'teacher']);
+        $classroom = TeacherClass::query()->create([
+            'teacher_id' => $teacher->id,
+            'name' => 'XI IPS 2',
+            'target_grade' => 11,
+            'join_code' => 'XIIPS211',
+            'is_active' => true,
+        ]);
+        $student = User::factory()->create(['role' => 'student']);
+        $classroom->students()->attach($student->id, ['joined_at' => now()]);
+
+        $allGradeDoc = Document::query()->create([
+            'title' => 'Materi Lintas Jenjang',
+            'category' => 'Umum',
+            'target_grade' => 'all',
+            'body' => 'Materi umum untuk seluruh tingkat kelas.',
+            'uploaded_by' => $teacher->id,
+            'is_published' => true,
+            'processing_status' => 'completed',
+        ]);
+
+        $grade11Doc = Document::query()->create([
+            'title' => 'Materi Khusus Kelas 11',
+            'category' => 'Sejarah',
+            'target_grade' => '11',
+            'body' => 'Materi khusus untuk peserta didik kelas 11.',
+            'uploaded_by' => $teacher->id,
+            'is_published' => true,
+            'processing_status' => 'completed',
+        ]);
+
+        $grade10Doc = Document::query()->create([
+            'title' => 'Materi Khusus Kelas 10',
+            'category' => 'Sejarah',
+            'target_grade' => '10',
+            'body' => 'Materi khusus kelas 10 yang tidak termasuk kelas 11.',
+            'uploaded_by' => $teacher->id,
+            'is_published' => true,
+            'processing_status' => 'completed',
+        ]);
+
+        foreach ([$allGradeDoc, $grade11Doc, $grade10Doc] as $doc) {
+            StudentTeacherChallengeSubmission::query()->create([
+                'user_id' => $student->id,
+                'document_id' => $doc->id,
+                'score' => 80,
+                'status' => 'completed',
+                'completed_at' => now(),
+            ]);
+        }
+
+        $this->actingAs($teacher)
+            ->postJson(route('teacher.reports.learning_diagnostics', ['class_id' => $classroom->id]))
+            ->assertOk()
+            ->assertJsonPath('success', true)
+            ->assertJsonPath('diagnostic', 'Analisis diagnostik lintas jenjang dan kelas 11 selesai.');
+
+        $lastPair = Http::recorded()->last();
+        $this->assertNotNull($lastPair);
+        $serializedPayload = json_encode($lastPair[0]->data(), JSON_UNESCAPED_UNICODE);
+
+        $this->assertIsString($serializedPayload);
+        $this->assertStringContainsString('Materi Lintas Jenjang', $serializedPayload);
+        $this->assertStringContainsString('Materi Khusus Kelas 11', $serializedPayload);
+        $this->assertStringNotContainsString('Materi Khusus Kelas 10', $serializedPayload);
+    }
+
+    public function test_process_document_ai_job_succeeds_with_pre_extracted_text_without_local_pdf_file(): void
+    {
+        Config::set('ai.provider', 'openrouter');
+        Config::set('services.gemini.api_key', '');
+        Config::set('services.openrouter.api_key', '');
+        Http::fake();
+
+        $teacher = User::factory()->create(['role' => 'teacher']);
+        $doc = Document::query()->create([
+            'title' => 'Hukum Newton Tentang Gerak',
+            'category' => 'Fisika',
+            'body' => 'Materi sedang diproses oleh Athena AI.',
+            'source_file_path' => 'documents/tidak-ada-di-disk-lokal.pdf',
+            'uploaded_by' => $teacher->id,
+            'is_published' => false,
+            'processing_status' => 'pending',
+            'processing_progress' => 0,
+            'quiz_question_count' => 5,
+        ]);
+
+        $preExtracted = "Hukum I Newton menjelaskan kelembaman benda ketika resultan gaya bernilai nol. "
+            . "Hukum II Newton menyatakan percepatan benda berbanding lurus dengan gaya total dan berbanding terbalik dengan massanya. "
+            . "Hukum III Newton menegaskan bahwa setiap gaya aksi selalu menimbulkan gaya reaksi yang sama besar dan berlawanan arah.";
+
+        ProcessDocumentAiJob::dispatchSync($doc->id, [
+            'extracted_text' => $preExtracted,
+        ]);
+
+        $doc->refresh();
+
+        $this->assertSame('completed', $doc->processing_status);
+        $this->assertSame(100, $doc->processing_progress);
+        $this->assertStringContainsString('Hukum I Newton', $doc->body);
+        $this->assertGreaterThanOrEqual(3, $doc->questions()->count());
+        $this->assertGreaterThanOrEqual(5, $doc->quizQuestions()->count());
+    }
+
+    public function test_challenge_controller_blocks_draft_and_processing_documents(): void
+    {
+        $teacher = User::factory()->create(['role' => 'teacher']);
+        $student = User::factory()->create(['role' => 'student']);
+
+        $draftDoc = Document::query()->create([
+            'title' => 'Bacaan Draf Challenge',
+            'category' => 'Sosiologi',
+            'body' => 'Isi bacaan draf yang belum boleh diakses oleh siswa.',
+            'uploaded_by' => $teacher->id,
+            'is_published' => false,
+            'processing_status' => 'completed',
+        ]);
+
+        $processingDoc = Document::query()->create([
+            'title' => 'Bacaan Diproses Challenge',
+            'category' => 'Sosiologi',
+            'body' => 'Isi bacaan yang masih dalam tahap pemrosesan.',
+            'uploaded_by' => $teacher->id,
+            'is_published' => true,
+            'processing_status' => 'processing',
+        ]);
+
+        foreach ([$draftDoc, $processingDoc] as $doc) {
+            $question = SocraticQuestion::query()->create([
+                'document_id' => $doc->id,
+                'sequence' => 1,
+                'skill' => 'Pemahaman Konsep',
+                'prompt' => 'Apa gagasan utama teks ini?',
+                'context' => 'Konteks bacaan uji.',
+                'hint' => 'Sebutkan inti paragraf pertama.',
+            ]);
+
+            $session = ReadingSession::query()->create([
+                'user_id' => $student->id,
+                'document_id' => $doc->id,
+                'status' => 'in_progress',
+                'progress_percent' => 25,
+                'started_at' => now(),
+            ]);
+
+            $this->actingAs($student)
+                ->get(route('challenge', ['session' => $session->id]))
+                ->assertNotFound();
+
+            $this->actingAs($student)
+                ->postJson(route('challenge.answer'), [
+                    'session_id' => $session->id,
+                    'question_id' => $question->id,
+                    'answer' => 'Ini adalah jawaban uji siswa untuk dokumen yang belum tersedia.',
+                ])
+                ->assertNotFound();
+        }
     }
 }

@@ -9,13 +9,13 @@
 @endphp
 
 <section class="password-edit-panel bg-white rounded-3xl border border-slate-200/80 shadow-xs p-6 sm:p-8 mt-6" aria-labelledby="change-password-heading">
-    <div class="flex items-center justify-between pb-5 border-b border-slate-100">
-        <div>
+    <div class="flex items-center justify-between gap-3 pb-5 border-b border-slate-100">
+        <div class="min-w-0">
             <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400 m-0">KEAMANAN AKUN</p>
             <h2 id="change-password-heading" class="text-xl font-bold text-slate-900 mt-1 m-0">Kelola Akses Akun</h2>
             <p class="text-xs text-slate-500 mt-0.5 m-0">Perbarui email dan kata sandi untuk melindungi privasi akun Anda.</p>
         </div>
-        <span class="w-10 h-10 text-slate-400 flex items-center justify-center">
+        <span class="w-10 h-10 text-slate-400 flex items-center justify-center shrink-0">
             <x-icon name="shield-check" class="w-5 h-5" />
         </span>
     </div>
@@ -32,10 +32,10 @@
     {{-- Form 1: Alamat Email --}}
     <div class="account-email-section mt-6 pt-2">
         <div class="flex items-center justify-between flex-wrap gap-2">
-            <div>
+            <div class="min-w-0">
                 <h3 class="text-base font-bold text-slate-800 m-0">Alamat Email</h3>
-                <p class="text-xs text-slate-500 mt-0.5 m-0">
-                    Email aktif saat ini: <strong class="text-slate-800 font-semibold">{{ $user->email }}</strong>
+                <p class="text-xs text-slate-500 mt-0.5 m-0 break-all min-w-0">
+                    Email aktif saat ini: <strong class="text-slate-800 font-semibold break-all">{{ $user->email }}</strong>
                 </p>
             </div>
             <span class="inline-flex items-center gap-1 text-[11px] font-medium text-slate-500">
@@ -166,7 +166,7 @@
             @csrf
             @method('PUT')
 
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div class="grid grid-cols-1 md:grid-cols-3 items-end gap-4">
                 <div>
                     <label for="current_password" class="block text-xs font-semibold text-slate-700 mb-1.5">Kata Sandi Saat Ini</label>
                     <input id="current_password" 

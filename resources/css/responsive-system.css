@@ -20,10 +20,17 @@ input, select, textarea { max-width: 100%; }
 .page-content :is(button, a) { max-width: 100%; }
 .teacher-table-wrap, .overflow-x-auto { min-width: 0; max-width: 100%; overflow-x: auto; overscroll-behavior-inline: contain; -webkit-overflow-scrolling: touch; }
 .teacher-student-table { min-width: 640px; }
-dialog[open] { box-sizing: border-box; max-width: calc(100vw - 2rem); max-height: calc(100dvh - 2rem); overflow: auto; }
-[role="alertdialog"] { box-sizing: border-box; max-width: calc(100vw - 2rem); max-height: calc(100dvh - 2rem); overflow: auto; overscroll-behavior: contain; }
+@layer base {
+    dialog[open],
+    [role="alertdialog"],
+    .fixed.inset-0[role="dialog"] > .relative {
+        max-width: calc(100vw - 2rem);
+    }
+}
+dialog[open] { box-sizing: border-box; max-height: calc(100dvh - 2rem); overflow: auto; }
+[role="alertdialog"] { box-sizing: border-box; max-height: calc(100dvh - 2rem); overflow: auto; overscroll-behavior: contain; }
 #webToastContainer { top: max(1.25rem, env(safe-area-inset-top)); right: max(1rem, env(safe-area-inset-right)); max-width: min(24rem, calc(100vw - 2rem)); }
-.fixed.inset-0[role="dialog"] > .relative { box-sizing: border-box; max-width: calc(100vw - 2rem); max-height: calc(100dvh - 2rem); overflow: auto; overscroll-behavior: contain; }
+.fixed.inset-0[role="dialog"] > .relative { box-sizing: border-box; max-height: calc(100dvh - 2rem); overflow: auto; overscroll-behavior: contain; }
 
 @media (min-width: 1500px) {
     .page-content { padding-inline: clamp(44px, 3.2vw, 58px); }
@@ -87,6 +94,7 @@ dialog[open] { box-sizing: border-box; max-width: calc(100vw - 2rem); max-height
     .reading-topbar-actions { min-width: 0; flex: 1; justify-content: flex-end; gap: 6px; }
     .reading-stat-chip { max-width: min(42vw, 170px); height: auto; min-height: 32px; padding-inline: 9px; overflow: hidden; font-size: 11px; text-overflow: ellipsis; }
     .reading-menu-toggle { display: grid; flex: 0 0 40px; }
+    .stage-heading .profile-edit-link { align-self: flex-start; }
 }
 
 @media (max-width: 480px) {
@@ -103,6 +111,10 @@ dialog[open] { box-sizing: border-box; max-width: calc(100vw - 2rem); max-height
     .reading-page-content { padding-inline: 12px; }
     .reading-stat-chip:nth-child(2) { max-width: 38vw; }
     .reading-content .panel { padding: 12px; }
+}
+
+@media (max-width: 430px) {
+    .teacher-dashboard-page .stage-heading .flex { display: grid; grid-template-columns: 1fr; }
 }
 
 @media (max-width: 380px) {

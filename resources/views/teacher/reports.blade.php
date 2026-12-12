@@ -78,9 +78,9 @@
 
     <!-- Filter Control Card -->
     <section class="panel no-print mb-6" aria-labelledby="filter-heading">
-        <div class="flex items-center justify-between pb-3 mb-3 border-b border-slate-100">
+        <div class="flex flex-wrap items-center justify-between gap-2 pb-3 mb-3 border-b border-slate-100">
             <div class="flex items-center gap-2">
-                <x-icon name="filter" class="w-4 h-4 text-blue-600" />
+                <x-icon name="filter" class="w-4 h-4 text-blue-600 shrink-0" />
                 <h2 id="filter-heading" class="text-xs font-bold text-slate-800 uppercase tracking-wide">Filter Laporan</h2>
             </div>
             <span class="text-xs text-slate-400">Pilih kelas, mata pelajaran, dan jenis evaluasi</span>
@@ -118,22 +118,22 @@
                 <!-- Jenis Penilaian Selector -->
                 <div class="grid gap-1.5 sm:col-span-2 lg:col-span-1">
                     <label class="text-xs font-semibold text-slate-700">Jenis Penilaian</label>
-                    <div class="inline-flex rounded-lg border border-slate-300 bg-slate-50 p-1">
+                    <div class="inline-flex flex-wrap sm:flex-nowrap rounded-lg border border-slate-300 bg-slate-50 p-1">
                         <label class="flex-1 text-center cursor-pointer">
                             <input type="radio" name="type" value="teacher_challenge" onchange="this.form.submit()" {{ $assessmentType === 'teacher_challenge' ? 'checked' : '' }} class="sr-only peer">
-                            <span class="block py-1 px-2 text-xs font-semibold rounded-md transition peer-checked:bg-blue-600 peer-checked:text-white text-slate-600 hover:text-slate-900">
+                            <span class="block whitespace-nowrap py-1 px-2 text-xs font-semibold rounded-md transition peer-checked:bg-blue-600 peer-checked:text-white text-slate-600 hover:text-slate-900">
                                 Tantangan Guru
                             </span>
                         </label>
                         <label class="flex-1 text-center cursor-pointer">
                             <input type="radio" name="type" value="quiz" onchange="this.form.submit()" {{ $assessmentType === 'quiz' ? 'checked' : '' }} class="sr-only peer">
-                            <span class="block py-1 px-2 text-xs font-semibold rounded-md transition peer-checked:bg-blue-600 peer-checked:text-white text-slate-600 hover:text-slate-900">
+                            <span class="block whitespace-nowrap py-1 px-2 text-xs font-semibold rounded-md transition peer-checked:bg-blue-600 peer-checked:text-white text-slate-600 hover:text-slate-900">
                                 Kuis
                             </span>
                         </label>
                         <label class="flex-1 text-center cursor-pointer">
                             <input type="radio" name="type" value="combined" onchange="this.form.submit()" {{ $assessmentType === 'combined' ? 'checked' : '' }} class="sr-only peer">
-                            <span class="block py-1 px-2 text-xs font-semibold rounded-md transition peer-checked:bg-blue-600 peer-checked:text-white text-slate-600 hover:text-slate-900">
+                            <span class="block whitespace-nowrap py-1 px-2 text-xs font-semibold rounded-md transition peer-checked:bg-blue-600 peer-checked:text-white text-slate-600 hover:text-slate-900">
                                 Gabungan
                             </span>
                         </label>
@@ -318,7 +318,7 @@
             </div>
         @else
             <!-- Responsive Leger Table -->
-            <div class="overflow-x-auto -mx-4 sm:mx-0">
+            <div class="overflow-x-auto">
                 <table class="w-full text-left border-collapse text-xs">
                     <thead>
                         <tr class="bg-slate-50 border-y border-slate-200 text-slate-600 font-semibold tracking-wide">

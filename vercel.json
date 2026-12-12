@@ -64,6 +64,7 @@
     "APP_SERVICES_CACHE": "/tmp/services.php",
     "VIEW_COMPILED_PATH": "/tmp/storage/framework/views",
     "CACHE_STORE": "database",
+    "QUEUE_CONNECTION": "sync",
     "SESSION_DRIVER": "cookie",
     "LOG_CHANNEL": "stderr",
     "AI_PROVIDER": "cascade",

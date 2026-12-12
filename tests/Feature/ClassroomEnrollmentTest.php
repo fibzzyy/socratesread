@@ -204,4 +204,80 @@ class ClassroomEnrollmentTest extends TestCase
 
         $this->assertDatabaseMissing('users', ['email' => 'guruidentitas@example.test']);
     }
+
+    public function test_teacher_classrooms_page_uses_copy_code_and_class_specific_qr_urls(): void
+    {
+        $teacher = User::factory()->create(['role' => 'teacher']);
+        TeacherClass::query()->create([
+            'teacher_id' => $teacher->id,
+            'name' => 'Kelas X IPA 1',
+            'join_code' => 'G5EDY07M',
+            'is_active' => true,
+        ]);
+        TeacherClass::query()->create([
+            'teacher_id' => $teacher->id,
+            'name' => 'Kelas X IPS 2',
+            'join_code' => 'HCHQ7OHW',
+            'is_active' => true,
+        ]);
+
+        $this->actingAs($teacher)
+            ->get(route('teacher.classrooms'))
+            ->assertOk()
+            ->assertSee('Salin kode')
+            ->assertDontSee('Salin tautan')
+            ->assertSee('data-copy-join-code="G5EDY07M"', false)
+            ->assertSee('data-copy-join-code="HCHQ7OHW"', false)
+            ->assertSee('/classrooms?join_code=G5EDY07M&amp;scan=1', false)
+            ->assertSee('/classrooms?join_code=HCHQ7OHW&amp;scan=1', false);
+    }
+
+    public function test_student_scanning_qr_while_logged_out_is_redirected_back_to_class_join_after_login(): void
+    {
+        $student = User::factory()->create([
+            'role' => 'student',
+            'email' => 'siswaqr@example.test',
+            'password' => 'SocratesRead123',
+        ]);
+
+        $this->get('/classrooms?join_code=g5edy07m&scan=1')
+            ->assertRedirect(route('login'));
+
+        $this->post('/login', [
+            'email' => $student->email,
+            'password' => 'SocratesRead123',
+        ])->assertRedirect(route('classrooms.index', ['join_code' => 'G5EDY07M', 'scan' => 1]));
+    }
+
+    public function test_teacher_login_ignores_student_qr_intended_url(): void
+    {
+        $teacher = User::factory()->create([
+            'role' => 'teacher',
+            'email' => 'guruqr@example.test',
+            'password' => 'SocratesRead123',
+        ]);
+
+        $this->withSession(['url.intended' => '/classrooms?join_code=G5EDY07M&scan=1'])
+            ->post('/login', [
+                'email' => $teacher->email,
+                'password' => 'SocratesRead123',
+            ])
+            ->assertRedirect(route('teacher.dashboard'));
+    }
+
+    public function test_student_login_rejects_external_host_intended_url(): void
+    {
+        $student = User::factory()->create([
+            'role' => 'student',
+            'email' => 'siswaexternal@example.test',
+            'password' => 'SocratesRead123',
+        ]);
+
+        $this->withSession(['url.intended' => 'https://evil.example/classrooms?join_code=G5EDY07M&scan=1'])
+            ->post('/login', [
+                'email' => $student->email,
+                'password' => 'SocratesRead123',
+            ])
+            ->assertRedirect(route('dashboard'));
+    }
 }

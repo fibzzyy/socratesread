@@ -18,43 +18,6 @@
             background: #172033;
         }
 
-        .sr-login-page .sr-form-panel > div {
-            width: 100%;
-            max-width: 420px;
-        }
-
-        .sr-login-page .sr-hero-image {
-            filter: grayscale(35%) contrast(102%) brightness(0.58);
-        }
-
-        .sr-login-page .sr-hero-overlay {
-            background: linear-gradient(180deg, rgba(15, 23, 42, .48), rgba(15, 23, 42, .46) 48%, rgba(15, 23, 42, .82));
-        }
-
-        .sr-login-page .sr-hero-content {
-            justify-content: center;
-        }
-
-        .sr-login-page .sr-hero-title {
-            max-width: 620px;
-            font-size: clamp(2rem, 3.1vw, 3.25rem);
-            line-height: 1.12;
-            letter-spacing: -.045em;
-            margin-bottom: 16px;
-        }
-
-        .sr-login-page .sr-hero-title span {
-            background: none;
-            color: #bfdbfe;
-            -webkit-text-fill-color: #bfdbfe;
-        }
-
-        .sr-login-page .sr-hero-desc {
-            max-width: 440px;
-            font-size: 1rem;
-            line-height: 1.75;
-        }
-
         .sr-login-page .sr-input-field {
             display: block;
             width: 100%;
@@ -166,23 +129,6 @@
             -webkit-text-fill-color: #0f172a;
             -webkit-box-shadow: 0 0 0 1000px #fff inset;
             caret-color: #0f172a;
-        }
-
-        .sr-login-page .sr-btn-primary {
-            border-radius: 10px;
-            background: #2457c5;
-            box-shadow: none;
-        }
-
-        .sr-login-page .sr-btn-primary:hover {
-            background: #1e4daF;
-            box-shadow: 0 5px 14px rgba(30, 77, 175, .18);
-            transform: none;
-        }
-
-        .sr-login-page .sr-btn-primary:active {
-            background: #193f91;
-            box-shadow: none;
         }
 
         @media (prefers-reduced-motion: reduce) {

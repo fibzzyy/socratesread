@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Student;
 use App\Http\Controllers\Controller;
 use App\Models\Document;
 use App\Models\StudentQuizAttempt;
+use App\Models\User;
 use App\Services\GamificationService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -94,6 +95,8 @@ class QuizController extends Controller
             $quizItems = $quizItems->where('status', $selectedStatus)->values();
         }
 
+        $isDemoStudent = $this->isDemoStudent($user);
+
         return view('student.quizzes', compact(
             'quizItems',
             'categories',
@@ -104,7 +107,8 @@ class QuizController extends Controller
             'inProgressCount',
             'notStartedCount',
             'averageScore',
-            'totalXpEarned'
+            'totalXpEarned',
+            'isDemoStudent'
         ));
     }
 
@@ -219,7 +223,10 @@ class QuizController extends Controller
             $attempt->update(['xp_awarded' => $backfilledXp]);
         }
 
-        return view('student.quiz', compact('document', 'attempt', 'quizQuestions', 'questionsPayload', 'savedAnswers', 'mode', 'isLocked', 'quizDurationMinutes', 'quizDurationSeconds'));
+        $isDemoStudent = $this->isDemoStudent(auth()->user());
+        $canRetryDemo = $isLocked && $isDemoStudent;
+
+        return view('student.quiz', compact('document', 'attempt', 'quizQuestions', 'questionsPayload', 'savedAnswers', 'mode', 'isLocked', 'quizDurationMinutes', 'quizDurationSeconds', 'isDemoStudent', 'canRetryDemo'));
     }
 
     public function submit(Request $request, GamificationService $gamification): JsonResponse
@@ -293,5 +300,45 @@ class QuizController extends Controller
             'xp_awarded' => $xpAwarded,
             'feedback' => $feedback,
         ]);
+    }
+
+    public function retry(Request $request): RedirectResponse
+    {
+        abort_unless($this->isDemoStudent($request->user()), 403, 'Fitur ulangi tantangan hanya tersedia untuk akun demo.');
+
+        $data = $request->validate([
+            'document_id' => ['required', 'integer'],
+            'mode' => ['nullable', 'in:timed_quiz,practice'],
+        ]);
+
+        $document = Document::query()->findOrFail($data['document_id']);
+        abort_unless($document->isAvailableForStudents(), 404);
+
+        $mode = $data['mode'] ?? 'timed_quiz';
+
+        DB::transaction(function () use ($request, $document, $mode): void {
+            StudentQuizAttempt::query()
+                ->where('user_id', $request->user()->id)
+                ->where('document_id', $document->id)
+                ->where('mode', $mode)
+                ->delete();
+        });
+
+        $routeName = $mode === 'practice' ? 'quiz.practice' : 'quiz.timed';
+
+        return redirect()
+            ->route($routeName, ['document' => $document->id])
+            ->with('notice', 'Tantangan Socrates direset. Silakan coba kerjakan ulang!');
+    }
+
+    private function isDemoStudent(?User $user): bool
+    {
+        if (! $user || $user->role !== 'student') {
+            return false;
+        }
+
+        $demoEmail = (string) config('auth.demo_accounts.student', 'siswa.demo@socratesread.id');
+
+        return strcasecmp($user->email, $demoEmail) === 0;
     }
 }

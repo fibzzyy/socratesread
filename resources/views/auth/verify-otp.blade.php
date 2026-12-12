@@ -13,7 +13,7 @@
     @include('auth.partials.anywhere-styles')
 </head>
 <body class="min-h-screen bg-white font-sans text-[#0f172a] antialiased overflow-x-hidden">
-    <div class="sr-auth-layout">
+    <div class="sr-auth-layout sr-auth-wave">
         <!-- KIRI: Hero Visual & Inspirasi -->
         @include('auth.partials.anywhere-right-panel')
 
@@ -68,7 +68,7 @@
 
                     <div>
                         <label class="sr-only" for="otp-digit-0">Masukkan 6 Digit Kode OTP</label>
-                        <div class="flex items-center justify-center gap-2 sm:gap-2.5" id="otpBoxes">
+                        <div class="flex items-center justify-center gap-1.5 sm:gap-2.5" id="otpBoxes">
                             @for ($i = 0; $i < 6; $i++)
                                 <input
                                     id="otp-digit-{{ $i }}"
@@ -78,7 +78,7 @@
                                     pattern="[0-9]"
                                     autocomplete="{{ $i === 0 ? 'one-time-code' : 'off' }}"
                                     data-otp-index="{{ $i }}"
-                                    class="h-12 w-11 rounded-xl border border-slate-200 bg-slate-50/70 text-center font-mono text-lg font-bold text-slate-900 shadow-xs transition-all focus:border-blue-600 focus:bg-white focus:outline-none focus:ring-4 focus:ring-blue-600/15 sm:h-13 sm:w-12 sm:text-xl @error('otp') border-red-500 bg-red-50/30 @enderror"
+                                    class="h-11 min-w-0 flex-1 max-w-[44px] rounded-xl border border-slate-200 bg-slate-50/70 text-center font-mono text-lg font-bold text-slate-900 shadow-xs transition-all focus:border-blue-600 focus:bg-white focus:outline-none focus:ring-4 focus:ring-blue-600/15 sm:h-12 sm:w-12 sm:flex-none sm:max-w-none sm:text-xl @error('otp') border-red-500 bg-red-50/30 @enderror"
                                     {{ $i === 0 ? 'autofocus' : '' }}
                                 >
                             @endfor

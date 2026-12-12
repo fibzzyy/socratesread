@@ -11,6 +11,7 @@
     --reader-border: #DDE7F4;
     position: relative;
     isolation: isolate;
+    overflow-x: clip;
     color: var(--reader-midnight);
 }
 
@@ -365,6 +366,7 @@
 }
 
 @media (max-width: 768px) {
+    .reading-book-page::before { inset: -16px 0 -24px; }
     .page-content:has(.reading-book-page) { padding: 8px 16px 24px; }
     .reading-book-page .reading-book-header { min-height: 0; align-items: flex-start; flex-direction: column; gap: 10px; margin-bottom: 16px; padding: 18px 20px; }
     .reading-book-page .reading-book-header::before { top: -190px; right: -155px; width: 330px; height: 330px; }
@@ -382,6 +384,13 @@
     .reading-book-page .passage-bottom .outline-button { justify-content: center; }
 }
 
+@media (max-width: 640px) {
+    .reading-book-page .book-page-nav-bar { flex-wrap: wrap !important; justify-content: center !important; gap: 8px !important; padding: 10px 12px !important; }
+    .reading-book-page .book-nav-center-badge { order: -1; width: 100%; justify-content: center !important; }
+    .reading-book-page .book-nav-action-btn { flex: 1 1 135px; min-width: 0; padding: 8px 10px !important; font-size: 11px !important; text-align: center; white-space: normal; line-height: 1.25; }
+    .reading-book-page .book-nav-action-btn svg { flex-shrink: 0; }
+}
+
 @media (max-width: 420px) {
     .page-content:has(.reading-book-page) { padding-inline: 12px; }
     .reading-book-page .reading-book-header { padding: 16px; }
@@ -395,7 +404,7 @@
     .reading-book-page .coach-panel { padding: 15px; }
     .reading-book-page .coach-header-actions { gap: 5px; }
     .reading-book-page .coach-status-pill { padding-inline: 7px; }
-    .reading-book-page .coach-prompts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .reading-book-page .coach-prompts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .reading-book-page .coach-prompt-chip { justify-content: flex-start; min-height: 40px; padding: 7px 9px; text-align: left; }
     .reading-book-page .coach-form-footer { align-items: stretch; flex-direction: column; gap: 9px; }
     .reading-book-page .coach-send-button { width: 100%; min-height: 42px; justify-content: center; }
