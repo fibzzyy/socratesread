@@ -27,7 +27,7 @@ class StoreDocumentRequest extends FormRequest
             'last_subtopic_heading' => ['nullable', 'string', 'max:160'],
             'has_teacher_challenges_toggle' => ['nullable'],
             'enable_teacher_challenges' => ['nullable', 'boolean'],
-            'curated_body' => ['nullable', 'string'],
+            'curated_body' => ['nullable', 'string', 'max:200000'],
             'file' => ['required', 'file', File::types(['pdf'])->max('50mb')],
         ];
     }

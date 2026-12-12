@@ -16,14 +16,14 @@
 
         <!-- Navigation Bar Kembali ke Semua Kelas & Switcher -->
         <div class="mb-5 flex flex-wrap items-center justify-between gap-3 bg-white p-3.5 px-4 rounded-2xl border border-slate-200/80 shadow-sm">
-            <div class="flex items-center gap-3">
+            <div class="flex flex-wrap items-center gap-2 sm:gap-3 min-w-0">
                 <a href="{{ route('progress') }}" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition" title="Kembali ke daftar kelas">
                     <x-icon name="arrow-left" class="w-3.5 h-3.5" />
                     <span>Semua Kelas</span>
                 </a>
-                <div class="h-4 w-px bg-slate-200"></div>
-                <div class="flex items-center gap-2">
-                    <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+                <div class="hidden sm:block h-4 w-px bg-slate-200"></div>
+                <div class="flex flex-wrap items-center gap-2 min-w-0">
+                    <span class="w-2 h-2 rounded-full bg-emerald-500 shrink-0"></span>
                     <span class="text-xs font-bold text-slate-800">Kelas Aktif:</span>
                     <span class="text-xs font-semibold text-blue-600 bg-blue-50 border border-blue-200 px-2.5 py-0.5 rounded-lg">
                         {{ $activeClassroom->name }}
@@ -34,7 +34,7 @@
 
             <!-- Ganti Kelas Cepat jika siswa punya kelas lain -->
             @if ($classrooms->count() > 1)
-                <div class="flex items-center gap-1.5">
+                <div class="flex flex-wrap items-center gap-2 min-w-0">
                     <span class="text-xs text-slate-400 font-medium">Pindah:</span>
                     @foreach ($classrooms as $cls)
                         @if ($cls->id !== $activeClassroom->id)

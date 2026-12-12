@@ -178,14 +178,14 @@
                                 @php($isChosen = ($ans['chosen'] ?? '') === $optKey)
                                 @php($isCorrect = ($q->correct_answer ?? '') === $optKey)
                                 <div class="p-3 rounded-xl border text-xs font-semibold flex items-center gap-2.5 {{ $isCorrect ? 'bg-emerald-50 border-emerald-300 text-emerald-900' : ($isChosen ? 'bg-rose-50 border-rose-300 text-rose-900' : 'bg-slate-50 border-slate-200 text-slate-700') }}">
-                                    <span class="w-6 h-6 rounded-lg grid place-items-center font-bold {{ $isCorrect ? 'bg-emerald-600 text-white' : ($isChosen ? 'bg-rose-600 text-white' : 'bg-slate-200 text-slate-700') }}">
+                                    <span class="w-6 h-6 rounded-lg grid place-items-center font-bold shrink-0 {{ $isCorrect ? 'bg-emerald-600 text-white' : ($isChosen ? 'bg-rose-600 text-white' : 'bg-slate-200 text-slate-700') }}">
                                         {{ $optKey }}
                                     </span>
-                                    <span class="flex-grow">{{ $optVal }}</span>
+                                    <span class="flex-grow min-w-0">{{ $optVal }}</span>
                                     @if ($isCorrect)
-                                        <span class="text-[10px] font-black text-emerald-700 uppercase">Kunci Benar</span>
+                                        <span class="text-[10px] font-black text-emerald-700 uppercase shrink-0">Kunci Benar</span>
                                     @elseif ($isChosen)
-                                        <span class="text-[10px] font-black text-rose-700 uppercase">Pilihan Anda</span>
+                                        <span class="text-[10px] font-black text-rose-700 uppercase shrink-0">Pilihan Anda</span>
                                     @endif
                                 </div>
                             @endforeach
@@ -312,7 +312,7 @@
                 <x-icon name="arrow-left" class="w-4 h-4 shrink-0" />
                 <span>Kembali ke Tantangan Socrates</span>
             </a>
-            <div class="flex items-center gap-2">
+            <div class="flex flex-wrap items-center gap-2">
                 <a href="{{ route('progress') }}" class="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold rounded-xl border border-purple-200 text-purple-700 bg-purple-50 hover:bg-purple-100 transition no-underline shadow-2xs">
                     <x-icon name="trending-up" class="w-4 h-4 text-purple-600 shrink-0" />
                     <span>Lihat Progress</span>
@@ -518,7 +518,7 @@
 
         <!-- Modal Pop-Up Konfirmasi Pengumpulan Jawaban Tantangan Guru -->
         <div id="teacherSubmitModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs transition-opacity" role="dialog" aria-modal="true">
-            <div class="bg-white rounded-3xl p-6 sm:p-8 max-w-md w-full shadow-2xl border border-slate-100 text-center transform transition-all scale-100">
+            <div class="relative bg-white rounded-3xl p-6 sm:p-8 max-w-md w-full shadow-2xl border border-slate-100 text-center transform transition-all scale-100">
                 <div class="w-16 h-16 rounded-2xl mx-auto mb-4 grid place-items-center bg-blue-100 text-blue-600">
                     <x-icon name="send" class="w-8 h-8" />
                 </div>
@@ -526,11 +526,11 @@
                 <p id="teacherModalMessage" class="text-xs text-slate-600 leading-relaxed mb-6">
                     Seluruh jawaban esai dan pilihan ganda Anda akan dikumpulkan dan dinilai secara objektif oleh AI Socrates. Pastikan semua pertanyaan telah dijawab dengan seksama.
                 </p>
-                <div class="flex items-center justify-center gap-3">
-                    <button type="button" id="btnCancelTeacherSubmit" class="outline-button w-1/2 justify-center py-2.5 text-xs font-semibold">
+                <div class="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-center gap-3">
+                    <button type="button" id="btnCancelTeacherSubmit" class="outline-button w-full sm:w-1/2 inline-flex items-center justify-center whitespace-normal py-2.5 text-xs font-semibold">
                         Periksa Kembali
                     </button>
-                    <button type="button" id="btnConfirmTeacherSubmit" class="challenge-button !bg-blue-600 hover:!bg-blue-700 !border-blue-600 w-1/2 justify-center py-2.5 text-xs font-bold">
+                    <button type="button" id="btnConfirmTeacherSubmit" class="challenge-button !bg-blue-600 hover:!bg-blue-700 !border-blue-600 w-full sm:w-1/2 inline-flex items-center justify-center whitespace-normal py-2.5 text-xs font-bold">
                         Kumpulkan Sekarang
                     </button>
                 </div>

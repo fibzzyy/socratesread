@@ -183,7 +183,7 @@
 .teacher-classrooms-page .classroom-search-form {
     display: flex;
     width: min(500px, 42vw);
-    min-width: 320px;
+    min-width: min(100%, 260px);
     flex: 0 1 auto;
     align-items: center;
     gap: 10px;
@@ -230,7 +230,7 @@
 .teacher-classrooms-page .classroom-search-form button:hover { color: #fff; background: #1e4fae; }
 .teacher-classrooms-page .classroom-search-clear { color: #61738a; font-size: 12px; text-decoration: none; white-space: nowrap; }
 .teacher-classrooms-page .classroom-search-clear:hover { color: #1d4ed8; }
-@media (max-width: 1100px) {
+@media (max-width: 1200px) {
     .teacher-classrooms-page .classroom-tabs { flex-wrap: wrap; }
     .teacher-classrooms-page .classroom-search-form { order: 3; width: 100%; max-width: 100%; min-width: 0; margin: 0; }
 }
@@ -249,6 +249,7 @@
     font-size: 13px;
     font-weight: 650;
     text-decoration: none;
+    white-space: nowrap;
     transition: border-color .2s ease, color .2s ease, background .2s ease, box-shadow .2s ease;
 }
 .teacher-classrooms-page .classroom-tab:hover { border-color: #bcd0ed; background: #f7faff; }
@@ -256,36 +257,32 @@
 .teacher-classrooms-page .classroom-count-badge { display: inline-grid; width: 22px; height: 22px; flex: 0 0 22px; place-items: center; border-radius: 999px; color: #526985; background: #eaf0f8; font-size: 11px; font-weight: 700; }
 .teacher-classrooms-page .classroom-tab.is-active .classroom-count-badge { color: #fff; background: rgb(255 255 255 / 22%); }
 .teacher-classrooms-page .classroom-count { margin-left: auto; color: #7287a3; font-size: 13px; }
-.teacher-classrooms-page .classroom-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; min-width: 0; margin-top: 20px; }
+.teacher-classrooms-page .classroom-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(380px, 100%), 1fr)); gap: 20px; min-width: 0; margin-top: 24px; }
 .teacher-classrooms-page .classroom-card {
-    display: grid;
+    display: flex;
+    flex-direction: column;
     min-width: 0;
-    align-content: start;
-    grid-template-columns: minmax(180px, .7fr) minmax(320px, 1.3fr);
-    grid-template-areas: "heading heading" "readers code" " . qr" "archive members";
-    align-items: center;
-    gap: 10px 18px;
-    padding: 18px;
+    padding: 22px;
     border: 1px solid #dfe8f5;
-    border-radius: 12px;
-    background: #fff;
-    box-shadow: 0 3px 10px rgb(30 64 120 / 4%);
-    transition: border-color .2s ease, box-shadow .2s ease;
+    border-radius: 16px;
+    background: #ffffff;
+    box-shadow: 0 2px 10px rgba(30, 64, 120, 0.04);
+    transition: all 0.22s ease;
+    gap: 14px;
 }
-.teacher-classrooms-page .classroom-card:hover { border-color: #b9cde5; box-shadow: 0 5px 14px rgb(30 64 120 / 7%); transform: none; }
-.teacher-classrooms-page .classroom-card-heading { grid-area: heading; }
-.teacher-classrooms-page .classroom-card-labels { display: flex; min-height: 24px; align-items: center; gap: 12px; font-size: 12px; font-weight: 600; line-height: 1.2; }
-.teacher-classrooms-page .classroom-grade-label { color: #53667e; }
-.teacher-classrooms-page .classroom-status-label { color: #77869a; }
-.teacher-classrooms-page .classroom-status-label.is-active { color: #27815c; }
-.teacher-classrooms-page .classroom-reader-count { grid-area: readers; align-self: stretch; }
-.teacher-classrooms-page .classroom-join-code { grid-area: code; min-width: 0; }
-.teacher-classrooms-page .classroom-qr-details { grid-area: qr; }
-.teacher-classrooms-page .classroom-members-action { grid-area: members; }
-.teacher-classrooms-page .classroom-archive-action { grid-area: archive; }
-@media (max-width: 1100px) {
-    .teacher-classrooms-page .classroom-grid { grid-template-columns: minmax(0, 1fr); gap: 0; }
-}
+.teacher-classrooms-page .classroom-card:hover { border-color: #93c5fd; box-shadow: 0 8px 24px rgba(30, 64, 120, 0.09); transform: translateY(-2px); }
+.teacher-classrooms-page .classroom-card-heading { margin-bottom: 2px; }
+.teacher-classrooms-page .classroom-card-labels { display: flex; flex-wrap: wrap; min-height: 24px; align-items: center; gap: 8px; font-size: 11.5px; font-weight: 600; line-height: 1.2; }
+.teacher-classrooms-page .classroom-grade-label { padding: 3px 8px; border-radius: 6px; background: #f1f5f9; color: #475467; font-weight: 700; font-size: 11px; }
+.teacher-classrooms-page .classroom-status-label { padding: 3px 8px; border-radius: 6px; background: #fef3c7; color: #92400e; font-size: 11px; }
+.teacher-classrooms-page .classroom-status-label.is-active { background: #f0fdf4; color: #166534; }
+.teacher-classrooms-page .classroom-student-pill { padding: 4px 10px; border-radius: 999px; background: #eff6ff; color: #1d4ed8; font-size: 11.5px; font-weight: 700; border: 1px solid #bfdbfe; }
+.teacher-classrooms-page .classroom-reader-count { border-radius: 10px; background: #f8fafc; padding: 10px 14px; border: 1px solid #f1f5f9; font-size: 12.5px; }
+.teacher-classrooms-page .classroom-join-code { min-width: 0; }
+.teacher-classrooms-page .classroom-qr-details { border-radius: 10px; background: #f8fafc; padding: 10px 14px; border: 1px solid #e2e8f0; }
+.teacher-classrooms-page .classroom-card-footer { margin-top: auto; padding-top: 14px; border-top: 1px solid #f1f5f9; display: flex; flex-direction: column; gap: 10px; }
+.teacher-classrooms-page .classroom-members-action { width: 100%; }
+.teacher-classrooms-page .classroom-archive-action { width: 100%; display: flex; align-items: center; justify-content: flex-end; }
 .teacher-classrooms-page .classroom-empty-panel {
     display: flex;
     grid-column: 1 / -1;
@@ -347,17 +344,11 @@
     .teacher-classrooms-page .classroom-create-description { font-size: 12px; }
     .teacher-classrooms-page .classroom-form-fields { grid-column: 1 / -1; grid-row: 2; grid-template-columns: minmax(0, 1fr); gap: 12px; }
     .teacher-classrooms-page .classroom-submit { grid-column: 1 / -1; grid-row: 3; width: 100%; }
-    .teacher-classrooms-page .classroom-card {
-        grid-template-columns: minmax(115px, .8fr) minmax(0, 1.2fr);
-        grid-template-areas: "heading heading" "readers code" " . qr" "archive members";
-        gap: 8px 12px;
-        padding: 16px 0 18px;
-    }
     .teacher-classrooms-page .classroom-tabs { align-items: stretch; flex-wrap: wrap; }
     .teacher-classrooms-page .classroom-tab-list { flex-wrap: wrap; }
     .teacher-classrooms-page .classroom-search-form { order: 3; width: 100%; max-width: 100%; min-width: 0; margin: 0; }
     .teacher-classrooms-page .classroom-count { align-self: center; margin-left: auto; }
-    .teacher-classrooms-page .classroom-grid { grid-template-columns: minmax(0, 1fr); gap: 0; }
+    .teacher-classrooms-page .classroom-grid { grid-template-columns: minmax(0, 1fr); gap: 16px; }
     .teacher-classrooms-page .classroom-empty-panel { min-height: 250px; padding: 24px 18px; }
     .teacher-classrooms-page .classroom-empty-illustration { width: 140px; height: 105px; }
     .teacher-classrooms-page .classroom-empty strong { font-size: 20px; }

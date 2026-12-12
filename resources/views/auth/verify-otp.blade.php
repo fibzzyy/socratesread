@@ -13,7 +13,7 @@
     @include('auth.partials.anywhere-styles')
 </head>
 <body class="min-h-screen bg-white font-sans text-[#0f172a] antialiased overflow-x-hidden">
-    <div class="sr-auth-layout">
+    <div class="sr-auth-layout sr-auth-wave">
         <!-- KIRI: Hero Visual & Inspirasi -->
         @include('auth.partials.anywhere-right-panel')
 
@@ -37,6 +37,11 @@
                         Masukkan 6 digit kode yang dikirim ke<br>
                         <strong class="font-semibold text-slate-800">{{ $user->email }}</strong>
                     </p>
+                </div>
+
+                <div class="mb-5 flex items-start gap-2.5 rounded-xl border border-amber-200/80 bg-amber-50/80 px-3.5 py-2.5 text-left text-xs text-amber-900" role="note">
+                    <x-icon name="triangle-alert" class="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+                    <span>Belum menemukan email OTP di kotak masuk? Silakan cek folder <strong>Spam</strong> atau <strong>Junk</strong>.</span>
                 </div>
 
                 @if (session('status'))
@@ -63,7 +68,7 @@
 
                     <div>
                         <label class="sr-only" for="otp-digit-0">Masukkan 6 Digit Kode OTP</label>
-                        <div class="flex items-center justify-center gap-2 sm:gap-2.5" id="otpBoxes">
+                        <div class="flex items-center justify-center gap-1.5 sm:gap-2.5" id="otpBoxes">
                             @for ($i = 0; $i < 6; $i++)
                                 <input
                                     id="otp-digit-{{ $i }}"
@@ -73,7 +78,7 @@
                                     pattern="[0-9]"
                                     autocomplete="{{ $i === 0 ? 'one-time-code' : 'off' }}"
                                     data-otp-index="{{ $i }}"
-                                    class="h-12 w-11 rounded-xl border border-slate-200 bg-slate-50/70 text-center font-mono text-lg font-bold text-slate-900 shadow-xs transition-all focus:border-blue-600 focus:bg-white focus:outline-none focus:ring-4 focus:ring-blue-600/15 sm:h-13 sm:w-12 sm:text-xl @error('otp') border-red-500 bg-red-50/30 @enderror"
+                                    class="h-11 min-w-0 flex-1 max-w-[44px] rounded-xl border border-slate-200 bg-slate-50/70 text-center font-mono text-lg font-bold text-slate-900 shadow-xs transition-all focus:border-blue-600 focus:bg-white focus:outline-none focus:ring-4 focus:ring-blue-600/15 sm:h-12 sm:w-12 sm:flex-none sm:max-w-none sm:text-xl @error('otp') border-red-500 bg-red-50/30 @enderror"
                                     {{ $i === 0 ? 'autofocus' : '' }}
                                 >
                             @endfor

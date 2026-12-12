@@ -123,19 +123,19 @@
     </div>
 
     <!-- Drawer Detail Siswa -->
-    <div id="studentDetailModal" class="hidden fixed inset-0 z-50 overflow-hidden" role="dialog" aria-modal="true" aria-labelledby="modalStudentTitle">
+    <div id="studentDetailModal" class="hidden fixed inset-0 z-[60] overflow-hidden" role="dialog" aria-modal="true" aria-labelledby="modalStudentTitle">
         <!-- Backdrop -->
         <div id="studentModalBackdrop" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs transition-opacity"></div>
 
         <div class="fixed inset-y-0 right-0 max-w-full flex pl-0 sm:pl-10">
             <div id="studentModalPanel" class="w-screen max-w-md md:max-w-lg bg-white shadow-2xl flex flex-col transform transition ease-in-out duration-300">
                 <!-- Header Drawer -->
-                <div class="flex items-center justify-between border-b border-slate-100 px-6 py-4 bg-slate-50/80">
-                    <div>
+                <div class="flex items-center justify-between gap-3 border-b border-slate-100 px-6 py-4 bg-slate-50/80">
+                    <div class="min-w-0">
                         <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">DETAIL BELAJAR SISWA</p>
-                        <h2 id="modalStudentTitle" class="text-base font-bold text-slate-800">Profil Siswa</h2>
+                        <h2 id="modalStudentTitle" class="text-base font-bold text-slate-800 truncate">Profil Siswa</h2>
                     </div>
-                    <button type="button" id="closeStudentModal" class="rounded-lg p-2 text-slate-400 hover:text-slate-600 hover:bg-slate-200/60 transition" aria-label="Tutup detail">
+                    <button type="button" id="closeStudentModal" class="shrink-0 rounded-lg p-2 text-slate-400 hover:text-slate-600 hover:bg-slate-200/60 transition" aria-label="Tutup detail">
                         <x-icon name="arrow-right" class="size-4" />
                     </button>
                 </div>

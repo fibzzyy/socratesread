@@ -29,7 +29,7 @@
         $isReadingIndex = request()->routeIs('reading') && ! request()->route('document');
         $isProgressOverview = request()->routeIs('progress') && ! request()->query('classroom');
         $currentAuthUser = auth()->user();
-        $studentSummary = ($currentAuthUser && $currentAuthUser->role === 'student')
+        $studentSummary = ($isReadingIndex && $currentAuthUser && $currentAuthUser->role === 'student')
             ? rescue(fn () => app(\App\Services\GamificationService::class)->summary($currentAuthUser), ['xp' => 0, 'current_streak' => 0], false)
             : ['xp' => 0, 'current_streak' => 0];
         $headerXp = $studentSummary['xp'] ?? 0;
@@ -100,9 +100,18 @@
                 else if (restoreFocus && sidebar.contains(document.activeElement) && toggle.getClientRects().length) toggle.focus({ preventScroll: true });
             };
             setOpen(false, false);
-            toggle.addEventListener('click', () => setOpen(!shell.classList.contains('menu-open')));
+            toggle.addEventListener('click', (e) => {
+                e.stopPropagation();
+                setOpen(!shell.classList.contains('menu-open'));
+            });
             close.addEventListener('click', () => setOpen(false));
-            shell.querySelectorAll('.sidebar .nav-link, .sidebar .brand').forEach((link) => link.addEventListener('click', () => setOpen(false)));
+            shell.querySelectorAll('.sidebar .nav-link, .sidebar .brand').forEach((link) => {
+                link.addEventListener('click', () => {
+                    if (mobileNavigation.matches) {
+                        setTimeout(() => setOpen(false), 50);
+                    }
+                });
+            });
             document.addEventListener('keydown', (event) => { if (event.key === 'Escape') setOpen(false); });
             mobileNavigation.addEventListener('change', () => setOpen(false, false));
         })();

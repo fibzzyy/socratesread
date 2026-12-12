@@ -10,7 +10,7 @@
             <h1 id="profile-title">Edit Profil Guru</h1>
             <p class="welcome-subtitle">Perbarui informasi profesional dan foto profil Anda.</p>
         </div>
-        <a href="{{ route('profile') }}" class="form-cancel-link inline-flex items-center gap-2 px-4 py-2.5 text-xs font-semibold text-slate-700 bg-white hover:bg-slate-50 border border-slate-200/90 rounded-xl shadow-xs transition-colors no-underline">
+        <a href="{{ route('profile') }}" class="form-cancel-link inline-flex items-center justify-center gap-2 self-start sm:self-auto px-4 py-2.5 text-xs font-semibold text-slate-700 bg-white hover:bg-slate-50 border border-slate-200/90 rounded-xl shadow-xs transition-colors no-underline">
             <x-icon name="arrow-left" class="w-3.5 h-3.5" />
             <span>Kembali ke Profil</span>
         </a>
@@ -24,13 +24,13 @@
     @endif
 
     <section class="profile-edit-panel bg-white rounded-3xl border border-slate-200/80 shadow-xs p-6 sm:p-8 mt-4" aria-labelledby="edit-profile-heading">
-        <div class="flex items-center justify-between pb-5 border-b border-slate-100">
-            <div>
+        <div class="flex items-center justify-between gap-3 pb-5 border-b border-slate-100">
+            <div class="min-w-0">
                 <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400 m-0">INFORMASI PROFIL</p>
                 <h2 id="edit-profile-heading" class="text-xl font-bold text-slate-900 mt-1 m-0">Perbarui Data Guru</h2>
                 <p class="text-xs text-slate-500 mt-0.5 m-0">Sesuaikan identitas pengajar dan data profesional Anda.</p>
             </div>
-            <span class="w-10 h-10 text-slate-400 flex items-center justify-center">
+            <span class="w-10 h-10 text-slate-400 flex items-center justify-center shrink-0">
                 <x-icon name="graduation-cap" class="w-5 h-5" />
             </span>
         </div>
@@ -194,26 +194,26 @@
     @include('components.profile-password-form')
 
     <!-- MODAL CROP SEDERHANA -->
-    <div id="cropModal" class="simple-crop-backdrop fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4" style="display: none;">
-        <div class="simple-crop-card bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl border border-slate-100 text-center">
+    <div id="cropModal" class="simple-crop-backdrop fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="cropModalTitle" style="display: none;">
+        <div class="simple-crop-card bg-white rounded-3xl max-w-sm w-full max-h-[90dvh] overflow-y-auto p-6 shadow-2xl border border-slate-100 text-center">
             <div class="flex items-center justify-between pb-3 border-b border-slate-100">
-                <h3 class="text-sm font-bold text-slate-900 m-0">Sesuaikan Posisi Foto</h3>
-                <button type="button" class="w-7 h-7 rounded-lg bg-slate-100 text-slate-400 hover:text-slate-700 flex items-center justify-center text-lg leading-none cursor-pointer" id="closeCropModalBtn" aria-label="Tutup">&times;</button>
+                <h3 id="cropModalTitle" class="text-sm font-bold text-slate-900 m-0">Sesuaikan Posisi Foto</h3>
+                <button type="button" class="w-7 h-7 rounded-lg bg-slate-100 text-slate-400 hover:text-slate-700 flex items-center justify-center text-lg leading-none cursor-pointer shrink-0" id="closeCropModalBtn" aria-label="Tutup">&times;</button>
             </div>
 
             <p class="text-xs text-slate-500 mt-3 m-0">Geser dan atur perbesaran foto agar pas di dalam lingkaran.</p>
 
-            <div class="simple-crop-canvas-container relative w-[260px] h-[260px] mx-auto my-4 rounded-2xl overflow-hidden bg-slate-950 flex items-center justify-center">
-                <canvas id="cropCanvas" width="260" height="260" class="cursor-grab active:cursor-grabbing"></canvas>
+            <div class="simple-crop-canvas-container relative w-[min(260px,100%)] aspect-square h-auto mx-auto my-4 rounded-2xl overflow-hidden bg-slate-950 flex items-center justify-center">
+                <canvas id="cropCanvas" width="260" height="260" class="w-full h-full cursor-grab active:cursor-grabbing"></canvas>
                 <div class="simple-crop-circle-mask absolute inset-0 pointer-events-none rounded-full border-2 border-white/80 shadow-[0_0_0_9999px_rgba(15,23,42,0.6)]"></div>
             </div>
 
             <div class="simple-crop-zoom-row flex items-center justify-center gap-3 mb-5">
-                <span class="text-xs font-semibold text-slate-500">Zoom:</span>
-                <input type="range" id="zoomSlider" min="0.5" max="3" step="0.05" value="1" class="w-48 accent-blue-600 cursor-pointer" aria-label="Atur zoom foto">
+                <span class="text-xs font-semibold text-slate-500 shrink-0">Zoom:</span>
+                <input type="range" id="zoomSlider" min="0.5" max="3" step="0.05" value="1" class="w-full max-w-48 accent-blue-600 cursor-pointer" aria-label="Atur zoom foto">
             </div>
 
-            <div class="simple-crop-actions flex items-center justify-end gap-2.5 pt-3 border-t border-slate-100">
+            <div class="simple-crop-actions flex flex-wrap items-center justify-end gap-2.5 pt-3 border-t border-slate-100">
                 <button type="button" class="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-xl transition-colors cursor-pointer" id="cancelCropBtn">Batal</button>
                 <button type="button" class="px-5 py-2 text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 rounded-xl shadow-xs transition-colors cursor-pointer" id="applyCropBtn">Gunakan Foto</button>
             </div>

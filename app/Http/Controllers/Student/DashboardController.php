@@ -75,39 +75,56 @@ class DashboardController extends Controller
         $summary = $gamification->summary($user, $selectedGrade, $classDocumentIds);
         $weeklyActivity = $gamification->weeklyActivity($user, $selectedGrade, $classDocumentIds);
         $recentActivities = $gamification->recentActivities($user, 5, $selectedGrade, $classDocumentIds);
-        $completedDocIds = $user->readingSessions()
-            ->whereIn('document_id', $classDocumentIds)
-            ->where(function ($q) {
-                $q->where('status', 'completed')->orWhere('progress_percent', '>=', 100);
-            })
-            ->pluck('document_id')
-            ->merge(
-                $user->learningActivities()
-                    ->whereIn('document_id', $classDocumentIds)
-                    ->where('event_type', 'reading_completed')
-                    ->pluck('document_id')
-            )
-            ->unique();
-        $completedReadings = $completedDocIds->count();
-        $completedChallenges = $user->learningActivities()
-            ->whereIn('document_id', $classDocumentIds)
-            ->where('event_type', 'challenge_completed')
-            ->count();
-        $weeklyReadingCount = $user->readingSessions()
-            ->whereIn('document_id', $classDocumentIds)
-            ->where(function ($q) {
-                $q->where('status', 'completed')->orWhere('progress_percent', '>=', 100);
-            })
-            ->whereBetween('updated_at', [now()->subDays(6)->startOfDay(), now()->endOfDay()])
-            ->distinct('document_id')
-            ->count('document_id');
-
-        if ($weeklyReadingCount === 0) {
-            $weeklyReadingCount = $user->learningActivities()
+        if ($classDocumentIds === []) {
+            $completedReadings = 0;
+            $completedChallenges = 0;
+            $weeklyReadingCount = 0;
+        } else {
+            $classSessions = $user->readingSessions()
                 ->whereIn('document_id', $classDocumentIds)
-                ->where('event_type', 'reading_completed')
-                ->whereBetween('activity_date', [now()->subDays(6)->toDateString(), now()->toDateString()])
+                ->get(['document_id', 'status', 'progress_percent', 'updated_at']);
+            $classActivities = $user->learningActivities()
+                ->whereIn('document_id', $classDocumentIds)
+                ->get(['document_id', 'event_type', 'activity_date']);
+
+            $completedDocIds = $classSessions
+                ->filter(fn ($s) => $s->status === 'completed' || (int) $s->progress_percent >= 100)
+                ->pluck('document_id')
+                ->merge(
+                    $classActivities
+                        ->where('event_type', 'reading_completed')
+                        ->pluck('document_id')
+                )
+                ->unique();
+            $completedReadings = $completedDocIds->count();
+            $completedChallenges = $classActivities
+                ->where('event_type', 'challenge_completed')
                 ->count();
+
+            $weekStart = now()->subDays(6)->startOfDay();
+            $weekEnd = now()->endOfDay();
+            $weeklyReadingCount = $classSessions
+                ->filter(fn ($s) => ($s->status === 'completed' || (int) $s->progress_percent >= 100)
+                    && $s->updated_at !== null
+                    && $s->updated_at->between($weekStart, $weekEnd))
+                ->pluck('document_id')
+                ->unique()
+                ->count();
+
+            if ($weeklyReadingCount === 0) {
+                $weekStartDate = $weekStart->toDateString();
+                $weekEndDate = $weekEnd->toDateString();
+                $weeklyReadingCount = $classActivities
+                    ->where('event_type', 'reading_completed')
+                    ->filter(function ($activity) use ($weekStartDate, $weekEndDate) {
+                        $date = $activity->activity_date instanceof \DateTimeInterface
+                            ? $activity->activity_date->format('Y-m-d')
+                            : (string) $activity->activity_date;
+
+                        return $date >= $weekStartDate && $date <= $weekEndDate;
+                    })
+                    ->count();
+            }
         }
 
         if ($isPriorGrade || ! $hasEnrolledClass) {

@@ -276,17 +276,17 @@
          2. TOP NAVIGATION BAR
          ==================================================================== -->
     <header class="sticky top-0 z-40 w-full backdrop-blur-md bg-white/95 border-b border-slate-200/80 transition-all">
-        <div class="max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-8 h-16 sm:h-18 flex items-center justify-between gap-3 sm:gap-6">
+        <div class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 h-16 sm:h-18 flex items-center justify-between gap-2 sm:gap-6">
             <!-- Brand & Logo -->
             <a href="{{ route('home') }}"
-                class="flex items-center gap-2 sm:gap-3 group focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 rounded-lg p-0.5 sm:p-1 shrink-0"
+                class="flex items-center gap-1.5 sm:gap-3 group focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 rounded-lg p-0.5 sm:p-1 min-w-0"
                 aria-label="SocratesRead Beranda">
-                <div class="w-8 h-8 sm:w-10 sm:h-10 flex items-center justify-center shrink-0">
+                <div class="w-7 h-7 sm:w-10 sm:h-10 flex items-center justify-center shrink-0">
                     <img src="{{ asset('images/logo.png') }}" alt="Logo SocratesRead" class="w-full h-full object-contain">
                 </div>
-                <div class="flex flex-col">
+                <div class="flex flex-col min-w-0">
                     <span
-                        class="text-base sm:text-xl font-bold tracking-tight text-slate-900 group-hover:text-blue-600 transition-colors">
+                        class="text-sm sm:text-xl font-bold tracking-tight text-slate-900 group-hover:text-blue-600 transition-colors truncate">
                         socrates<span class="text-blue-600">read</span>
                     </span>
                     <span
@@ -311,28 +311,28 @@
             </nav>
 
             <!-- Actions & Auth -->
-            <div class="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+            <div class="flex items-center gap-1 sm:gap-2.5 shrink-0">
                 <!-- Sound Toggle: Dedicated ON / OFF toggle button (with volume icon, no wrap) -->
                 <button type="button" data-audio-toggle
                     class="sound-toggle-nav shrink-0 inline-flex items-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-100 hover:bg-slate-200/80 text-[11px] sm:text-xs font-semibold text-slate-700 shadow-2xs transition-colors cursor-pointer whitespace-nowrap focus-visible:ring-2 focus-visible:ring-blue-600"
                     aria-label="Aktifkan atau bisukan efek suara" title="Pengaturan Suara">
                     <span class="icon-sound-on hidden flex items-center gap-1 text-blue-600 font-bold">
                         <x-icon name="volume-2" class="w-3.5 h-3.5 shrink-0" />
-                        <span class="sound-label"><span class="hidden sm:inline">Suara: </span>ON</span>
+                        <span class="sound-label hidden min-[380px]:inline"><span class="hidden sm:inline">Suara: </span>ON</span>
                     </span>
                     <span class="icon-sound-off flex items-center gap-1 text-slate-500 font-medium">
                         <x-icon name="volume-x" class="w-3.5 h-3.5 shrink-0" />
-                        <span class="sound-label"><span class="hidden sm:inline">Suara: </span>OFF</span>
+                        <span class="sound-label hidden min-[380px]:inline"><span class="hidden sm:inline">Suara: </span>OFF</span>
                     </span>
                 </button>
 
                 @auth
                     <!-- Logged in state -->
                     <a href="{{ auth()->user()->role === 'teacher' ? route('teacher.dashboard') : route('dashboard') }}"
-                        class="shrink-0 inline-flex items-center gap-1 sm:gap-2 px-2.5 sm:px-4 py-1.5 sm:py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-semibold shadow-xs transition-all focus-visible:ring-2 focus-visible:ring-blue-600 whitespace-nowrap">
+                        class="shrink-0 inline-flex items-center gap-1 sm:gap-2 px-2 sm:px-4 py-1.5 sm:py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-semibold shadow-xs transition-all focus-visible:ring-2 focus-visible:ring-blue-600 whitespace-nowrap">
                         <x-icon name="layout-dashboard" class="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
                         <span class="hidden sm:inline">Buka Dashboard</span>
-                        <span class="sm:hidden">Dashboard</span>
+                        <span class="sm:hidden">Dasbor</span>
                     </a>
                 @else
                     <!-- Guest state -->
@@ -566,77 +566,77 @@
 
                 <!-- React Island: SpotlightCards (21st.dev / ReactBits.dev) with Side-by-Side Responsive Layout -->
                 <div id="react-spotlight-cards" class="w-full">
-                    <div class="grid grid-cols-2 gap-2 sm:gap-6 lg:gap-8 items-stretch w-full">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6 lg:gap-8 items-stretch w-full">
                         <!-- Card 1: Membaca Pasif -->
-                        <div class="p-3 sm:p-6 lg:p-8 rounded-2xl bg-[#0F172A]/90 border border-slate-800 text-slate-200 flex flex-col justify-between shadow-lg">
+                        <div class="p-5 sm:p-6 lg:p-8 rounded-2xl bg-[#0F172A]/90 border border-slate-800 text-slate-200 flex flex-col justify-between shadow-lg">
                             <div>
-                                <div class="flex items-center gap-1.5 sm:gap-3 mb-2.5 sm:mb-4">
-                                    <div class="w-6 h-6 sm:w-10 sm:h-10 rounded-lg sm:rounded-xl bg-red-950/80 border border-red-800/60 text-red-400 flex items-center justify-center font-bold text-xs sm:text-base shrink-0">
+                                <div class="flex items-center gap-3 mb-4">
+                                    <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-red-950/80 border border-red-800/60 text-red-400 flex items-center justify-center font-bold text-sm sm:text-base shrink-0">
                                         ✕
                                     </div>
                                     <div>
-                                        <h3 class="font-serif-reading text-xs sm:text-lg lg:text-xl font-bold text-white leading-tight">
+                                        <h3 class="font-serif-reading text-lg lg:text-xl font-bold text-white leading-tight">
                                             Membaca Pasif & Hafalan
                                         </h3>
-                                        <p class="text-[9px] sm:text-xs text-slate-400 hidden sm:block mt-0.5">
+                                        <p class="text-xs text-slate-400 mt-0.5">
                                             Menerima teks apa adanya tanpa pengujian
                                         </p>
                                     </div>
                                 </div>
-                                <ul class="space-y-1.5 sm:space-y-3.5 text-[10px] sm:text-sm text-slate-300 my-2 sm:my-4">
-                                    <li class="flex items-start gap-1 sm:gap-2.5">
-                                        <span class="text-red-400 font-bold shrink-0">•</span>
+                                <ul class="space-y-3 sm:space-y-3.5 text-sm text-slate-300 my-4">
+                                    <li class="flex items-start gap-2.5">
+                                        <span class="text-red-400 font-bold shrink-0 text-base leading-none mt-0.5">•</span>
                                         <span>Menelan premis mentah-mentah tanpa verifikasi validitas.</span>
                                     </li>
-                                    <li class="flex items-start gap-1 sm:gap-2.5">
-                                        <span class="text-red-400 font-bold shrink-0">•</span>
+                                    <li class="flex items-start gap-2.5">
+                                        <span class="text-red-400 font-bold shrink-0 text-base leading-none mt-0.5">•</span>
                                         <span>Fokus hafal kata kunci demi nilai ujian pilihan ganda.</span>
                                     </li>
-                                    <li class="flex items-start gap-1 sm:gap-2.5">
-                                        <span class="text-red-400 font-bold shrink-0">•</span>
+                                    <li class="flex items-start gap-2.5">
+                                        <span class="text-red-400 font-bold shrink-0 text-base leading-none mt-0.5">•</span>
                                         <span>Mudah terperdaya sesat pikir (fallacy) dan bias narasi.</span>
                                     </li>
                                 </ul>
                             </div>
-                            <div class="p-2 sm:p-4 rounded-lg sm:rounded-xl bg-slate-900/90 border border-slate-800 text-[9px] sm:text-xs text-slate-400 italic mt-2.5 sm:mt-5">
-                                <strong class="text-slate-200 not-italic block sm:inline font-semibold">Hasil: </strong>
+                            <div class="p-3.5 sm:p-4 rounded-xl bg-slate-900/90 border border-slate-800 text-xs text-slate-400 italic mt-5">
+                                <strong class="text-slate-200 not-italic font-semibold">Hasil: </strong>
                                 Membaca banyak buku, namun tidak melatih kemandirian berpikir saat menghadapi masalah nyata.
                             </div>
                         </div>
 
                         <!-- Card 2: Membaca Reflektif Sokratik -->
-                        <div class="p-3 sm:p-6 lg:p-8 rounded-2xl bg-gradient-to-br from-[#0c1a3b]/95 via-[#0F172A]/90 to-[#1e1b4b]/80 border-2 border-blue-500/40 text-slate-100 flex flex-col justify-between shadow-xl shadow-blue-950/40">
+                        <div class="p-5 sm:p-6 lg:p-8 rounded-2xl bg-gradient-to-br from-[#0c1a3b]/95 via-[#0F172A]/90 to-[#1e1b4b]/80 border-2 border-blue-500/40 text-slate-100 flex flex-col justify-between shadow-xl shadow-blue-950/40">
                             <div>
-                                <div class="flex items-center gap-1.5 sm:gap-3 mb-2.5 sm:mb-4">
-                                    <div class="w-6 h-6 sm:w-10 sm:h-10 rounded-lg sm:rounded-xl bg-gradient-to-br from-blue-600 to-indigo-600 text-white flex items-center justify-center font-bold text-xs sm:text-base shrink-0 shadow-md shadow-blue-500/20">
+                                <div class="flex items-center gap-3 mb-4">
+                                    <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-gradient-to-br from-blue-600 to-indigo-600 text-white flex items-center justify-center font-bold text-sm sm:text-base shrink-0 shadow-md shadow-blue-500/20">
                                         ✓
                                     </div>
                                     <div>
-                                        <h3 class="font-serif-reading text-xs sm:text-lg lg:text-xl font-bold text-white leading-tight">
+                                        <h3 class="font-serif-reading text-lg lg:text-xl font-bold text-white leading-tight">
                                             Membaca Reflektif Sokratik
                                         </h3>
-                                        <p class="text-[9px] sm:text-xs text-blue-300 font-medium hidden sm:block mt-0.5">
+                                        <p class="text-xs text-blue-300 font-medium mt-0.5">
                                             Berdialog dan menguji logika argumen
                                         </p>
                                     </div>
                                 </div>
-                                <ul class="space-y-1.5 sm:space-y-3.5 text-[10px] sm:text-sm text-slate-200 my-2 sm:my-4">
-                                    <li class="flex items-start gap-1 sm:gap-2.5">
-                                        <span class="text-blue-400 font-bold shrink-0">•</span>
+                                <ul class="space-y-3 sm:space-y-3.5 text-sm text-slate-200 my-4">
+                                    <li class="flex items-start gap-2.5">
+                                        <span class="text-blue-400 font-bold shrink-0 text-base leading-none mt-0.5">•</span>
                                         <span>Mengidentifikasi asumsi tersembunyi yang tidak diungkap penulis.</span>
                                     </li>
-                                    <li class="flex items-start gap-1 sm:gap-2.5">
-                                        <span class="text-blue-400 font-bold shrink-0">•</span>
+                                    <li class="flex items-start gap-2.5">
+                                        <span class="text-blue-400 font-bold shrink-0 text-base leading-none mt-0.5">•</span>
                                         <span>Uji konsistensi penalaran dengan pertanyaan dialektis bertingkat.</span>
                                     </li>
-                                    <li class="flex items-start gap-1 sm:gap-2.5">
-                                        <span class="text-blue-400 font-bold shrink-0">•</span>
+                                    <li class="flex items-start gap-2.5">
+                                        <span class="text-blue-400 font-bold shrink-0 text-base leading-none mt-0.5">•</span>
                                         <span>Mampu merumuskan argumen tandingan adil berbasis bukti kuat.</span>
                                     </li>
                                 </ul>
                             </div>
-                            <div class="p-2 sm:p-4 rounded-lg sm:rounded-xl bg-blue-950/70 border border-blue-800/60 text-[9px] sm:text-xs text-blue-100 font-medium shadow-xs mt-2.5 sm:mt-5">
-                                <strong class="text-blue-300 block sm:inline font-bold">Hasil: </strong>
+                            <div class="p-3.5 sm:p-4 rounded-xl bg-blue-950/70 border border-blue-800/60 text-xs text-blue-100 font-medium shadow-xs mt-5">
+                                <strong class="text-blue-300 font-bold">Hasil: </strong>
                                 Membangun pikiran berdaulat yang tangguh menyaring misinformasi dan cerdas memecahkan persoalan.
                             </div>
                         </div>
@@ -814,9 +814,9 @@
                     <!-- Reading Passage -->
                     <div class="space-y-3 mb-8">
                         <div
-                            class="flex items-center justify-between text-xs font-semibold text-slate-500 uppercase tracking-wider">
-                            <span>Cuplikan Teks Kajian</span>
-                            <span>Topik: Etika Ilmu & Keberanian Berpikir</span>
+                            class="flex flex-wrap items-center justify-between gap-2 text-xs font-semibold text-slate-500 uppercase tracking-wider">
+                            <span class="min-w-0">Cuplikan Teks Kajian</span>
+                            <span class="min-w-0">Topik: Etika Ilmu & Keberanian Berpikir</span>
                         </div>
                         <div class="socratic-passage">
                             <p>
@@ -936,11 +936,11 @@
 
                     <!-- Teacher Feature Visual Showcase -->
                     <div class="lg:col-span-6">
-                        <div class="rounded-2xl bg-white p-6 shadow-sm border border-slate-200 space-y-4">
+                        <div class="rounded-2xl bg-white p-4 sm:p-6 shadow-sm border border-slate-200 space-y-4">
                             <div
-                                class="flex items-center justify-between pb-3 border-b border-slate-100 text-xs font-semibold text-slate-500">
-                                <span>SIMULASI DASBOR PENDIDIK</span>
-                                <span class="inline-flex items-center gap-1.5 text-indigo-600 font-medium">
+                                class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100 text-xs font-semibold text-slate-500">
+                                <span class="min-w-0">SIMULASI DASBOR PENDIDIK</span>
+                                <span class="inline-flex items-center gap-1.5 text-indigo-600 font-medium shrink-0">
                                     <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
                                     Terpantau Real-time
                                 </span>
@@ -948,15 +948,15 @@
 
                             <!-- Ringkasan Statistik Singkat Dasbor -->
                             <div class="grid grid-cols-3 gap-2 py-1 text-center border-b border-slate-100">
-                                <div class="bg-slate-50/80 rounded-xl p-2.5">
+                                <div class="bg-slate-50/80 rounded-xl p-2 sm:p-2.5 min-w-0">
                                     <span class="block text-[11px] text-slate-400 font-medium">Materi Mandiri</span>
                                     <span class="text-sm font-bold text-slate-800">5 Dokumen</span>
                                 </div>
-                                <div class="bg-slate-50/80 rounded-xl p-2.5">
+                                <div class="bg-slate-50/80 rounded-xl p-2 sm:p-2.5 min-w-0">
                                     <span class="block text-[11px] text-slate-400 font-medium">Siswa Aktif</span>
                                     <span class="text-sm font-bold text-slate-800">60 Siswa</span>
                                 </div>
-                                <div class="bg-slate-50/80 rounded-xl p-2.5">
+                                <div class="bg-slate-50/80 rounded-xl p-2 sm:p-2.5 min-w-0">
                                     <span class="block text-[11px] text-slate-400 font-medium">Rerata Progres</span>
                                     <span class="text-sm font-bold text-indigo-600">86%</span>
                                 </div>
@@ -964,41 +964,41 @@
 
                             <div class="space-y-3 text-xs">
                                 <div
-                                    class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 flex items-center justify-between">
-                                    <div class="flex items-center gap-3">
+                                    class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 flex flex-wrap items-center justify-between gap-2">
+                                    <div class="flex items-center gap-3 min-w-0 flex-1">
                                         <div class="w-2.5 h-2.5 rounded-full bg-emerald-500 shrink-0"></div>
-                                        <div>
-                                            <div class="flex items-center gap-2">
-                                                <span class="font-bold text-slate-800">Kelas X-A · Penalaran Etika Sosial</span>
-                                                <span class="text-[10px] font-mono bg-slate-200/70 text-slate-600 px-1.5 py-0.5 rounded">Kode: SOC-X81A</span>
+                                        <div class="min-w-0">
+                                            <div class="flex flex-wrap items-center gap-1.5 sm:gap-2 min-w-0">
+                                                <span class="font-bold text-slate-800 min-w-0">Kelas X-A · Penalaran Etika Sosial</span>
+                                                <span class="text-[10px] font-mono bg-slate-200/70 text-slate-600 px-1.5 py-0.5 rounded shrink-0">Kode: SOC-X81A</span>
                                             </div>
-                                            <span class="text-slate-500 text-[11px]">32 Siswa Aktif · Rerata Keterlibatan 88%</span>
+                                            <span class="text-slate-500 text-[11px] block">32 Siswa Aktif · Rerata Keterlibatan 88%</span>
                                         </div>
                                     </div>
                                     <span
-                                        class="text-emerald-700 font-semibold bg-emerald-50 border border-emerald-200/60 px-2 py-1 rounded">Optimal</span>
+                                        class="text-emerald-700 font-semibold bg-emerald-50 border border-emerald-200/60 px-2 py-1 rounded shrink-0">Optimal</span>
                                 </div>
 
                                 <div
-                                    class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 flex items-center justify-between">
-                                    <div class="flex items-center gap-3">
+                                    class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 flex flex-wrap items-center justify-between gap-2">
+                                    <div class="flex items-center gap-3 min-w-0 flex-1">
                                         <div class="w-2.5 h-2.5 rounded-full bg-blue-500 shrink-0"></div>
-                                        <div>
-                                            <div class="flex items-center gap-2">
-                                                <span class="font-bold text-slate-800">Kelas XI-C · Analisis Teks Sastra</span>
-                                                <span class="text-[10px] font-mono bg-slate-200/70 text-slate-600 px-1.5 py-0.5 rounded">Kode: LIT-XI4B</span>
+                                        <div class="min-w-0">
+                                            <div class="flex flex-wrap items-center gap-1.5 sm:gap-2 min-w-0">
+                                                <span class="font-bold text-slate-800 min-w-0">Kelas XI-C · Analisis Teks Sastra</span>
+                                                <span class="text-[10px] font-mono bg-slate-200/70 text-slate-600 px-1.5 py-0.5 rounded shrink-0">Kode: LIT-XI4B</span>
                                             </div>
-                                            <span class="text-slate-500 text-[11px]">28 Siswa Aktif · Socratic Challenge Selesai</span>
+                                            <span class="text-slate-500 text-[11px] block">28 Siswa Aktif · Socratic Challenge Selesai</span>
                                         </div>
                                     </div>
-                                    <span class="text-blue-700 font-semibold bg-blue-50 border border-blue-200/60 px-2 py-1 rounded">Aktif</span>
+                                    <span class="text-blue-700 font-semibold bg-blue-50 border border-blue-200/60 px-2 py-1 rounded shrink-0">Aktif</span>
                                 </div>
                             </div>
 
                             <!-- Kompetensi Socratic Chips -->
-                            <div class="flex items-center justify-between text-[11px] text-slate-500 bg-indigo-50/50 rounded-xl px-3 py-2 border border-indigo-100/70">
-                                <span class="font-medium text-slate-600">Kompetensi Socratic:</span>
-                                <div class="flex items-center gap-1.5 font-semibold">
+                            <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500 bg-indigo-50/50 rounded-xl px-3 py-2 border border-indigo-100/70">
+                                <span class="font-medium text-slate-600 min-w-0">Kompetensi Socratic:</span>
+                                <div class="flex flex-wrap items-center gap-1.5 font-semibold min-w-0">
                                     <span class="bg-white text-indigo-700 px-2 py-0.5 rounded shadow-2xs">Penalaran Bukti</span>
                                     <span class="bg-white text-indigo-700 px-2 py-0.5 rounded shadow-2xs">Klarifikasi Makna</span>
                                 </div>

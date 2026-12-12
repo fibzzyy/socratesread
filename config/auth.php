@@ -114,4 +114,21 @@ return [
 
     'password_timeout' => env('AUTH_PASSWORD_TIMEOUT', 10800),
 
+    /*
+    |--------------------------------------------------------------------------
+    | Demo Instant Login
+    |--------------------------------------------------------------------------
+    |
+    | Controls whether the one-click demo login buttons and endpoint are
+    | enabled on the login page, along with the demo account emails.
+    |
+    */
+
+    'demo_instant_login' => filter_var(env('DEMO_INSTANT_LOGIN_ENABLED', false), FILTER_VALIDATE_BOOL),
+
+    'demo_accounts' => [
+        'teacher' => 'guru.demo@socratesread.id',
+        'student' => 'siswa.demo@socratesread.id',
+    ],
+
 ];

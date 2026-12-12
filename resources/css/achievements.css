@@ -159,11 +159,12 @@
     position: relative;
     display: flex;
     min-width: 0;
-    height: 92px;
+    min-height: 92px;
+    height: auto;
     align-items: center;
     gap: 12px;
     padding: 14px 15px;
-    overflow: hidden;
+    overflow: visible;
     border: 1px solid var(--achievement-border);
     border-radius: 18px;
     background: #fff;
@@ -381,6 +382,7 @@
     align-items: center;
     justify-content: center;
     margin-top: 10px;
+    padding: 8px 10px;
     border: 1px solid rgb(255 255 255 / 85%);
     border-top-width: 3px;
     border-radius: 17px 17px 5px 5px;
@@ -434,7 +436,7 @@
     .achievement-grade-tabs > div:last-child { padding: 2px 4px; }
     .achievement-content { gap: 14px; }
     .achievement-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
-    .achievement-stat-card { height: 82px; gap: 8px; padding: 10px; border-radius: 15px; }
+    .achievement-stat-card { min-height: 82px; height: auto; gap: 8px; padding: 10px; border-radius: 15px; }
     .achievement-stat-icon { width: 36px; height: 36px; flex-basis: 36px; border-radius: 12px; }
     .achievement-stat-icon .lucide-icon { width: 18px; height: 18px; }
     .achievement-stat-label { font-size: 9px; }
@@ -446,6 +448,20 @@
     .achievement-base-second { height: 60px; }
     .achievement-base-first { height: 95px; }
     .achievement-base-third { height: 48px; }
+}
+@media (max-width: 639px) {
+    .achievement-podium { min-height: 0; }
+    .achievement-podium-layout { flex-direction: column; align-items: center; gap: 18px; padding: 18px 0 6px; }
+    .achievement-podium-layout::after { display: none; }
+    .achievement-place { width: 100%; max-width: 320px; flex: none; }
+    .achievement-place-first { order: 1; }
+    .achievement-place-second { order: 2; }
+    .achievement-place-third { order: 3; }
+    .achievement-place-placeholder { display: none; }
+    .achievement-podium-base { height: auto; min-height: 54px; padding: 10px 14px; gap: 2px; border-radius: 14px; }
+    .achievement-base-first { min-height: 68px; }
+    .achievement-base-second { min-height: 56px; }
+    .achievement-base-third { min-height: 52px; }
 }
 @media (prefers-reduced-motion: reduce) {
     .achievement-crown { animation: none; }

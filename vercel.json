@@ -1,22 +1,43 @@
 {
   "version": 2,
   "framework": null,
+  "regions": ["sin1"],
   "buildCommand": "npm run build",
   "outputDirectory": "public",
   "functions": {
     "api/index.php": {
       "runtime": "vercel-php@0.8.0",
-      "maxDuration": 30
+      "maxDuration": 60
     }
   },
   "routes": [
     {
       "src": "/build/(.*)",
+      "headers": {
+        "cache-control": "public, max-age=31536000, immutable"
+      },
       "dest": "/public/build/$1"
     },
     {
       "src": "/images/(.*)",
+      "headers": {
+        "cache-control": "public, max-age=86400"
+      },
       "dest": "/public/images/$1"
+    },
+    {
+      "src": "/fonts/(.*)",
+      "headers": {
+        "cache-control": "public, max-age=31536000, immutable"
+      },
+      "dest": "/public/fonts/$1"
+    },
+    {
+      "src": "/css/(.*)",
+      "headers": {
+        "cache-control": "public, max-age=86400"
+      },
+      "dest": "/public/css/$1"
     },
     {
       "src": "/favicon.ico",
@@ -35,15 +56,28 @@
     "APP_NAME": "SocratesRead",
     "APP_ENV": "production",
     "APP_DEBUG": "false",
-    "APP_KEY": "base64:/E5qQBRjKea+iPj5NXFXC2eIXgTKULmkkqjscHlVM4Q=",
+    "DB_CONNECTION": "pgsql",
     "APP_CONFIG_CACHE": "/tmp/config.php",
     "APP_EVENTS_CACHE": "/tmp/events.php",
     "APP_PACKAGES_CACHE": "/tmp/packages.php",
     "APP_ROUTES_CACHE": "/tmp/routes.php",
     "APP_SERVICES_CACHE": "/tmp/services.php",
     "VIEW_COMPILED_PATH": "/tmp/storage/framework/views",
-    "CACHE_STORE": "array",
+    "CACHE_STORE": "database",
+    "QUEUE_CONNECTION": "sync",
     "SESSION_DRIVER": "cookie",
-    "LOG_CHANNEL": "stderr"
+    "LOG_CHANNEL": "stderr",
+    "AI_PROVIDER": "cascade",
+    "OPENROUTER_MODEL": "openrouter/free",
+    "OPENROUTER_BASE_URL": "https://openrouter.ai/api/v1",
+    "GEMINI_MODEL": "gemini-3.5-flash-lite",
+    "AI_CASCADE_TIMEOUT": "12",
+    "AI_REQUESTS_PER_DAY": "30",
+    "AI_MESSAGE_CHARACTERS": "1200",
+    "AI_HISTORY_TURNS": "6",
+    "AI_HISTORY_CHARACTERS": "600",
+    "AI_PASSAGE_CHARACTERS": "6000",
+    "AI_MAX_OUTPUT_TOKENS": "400",
+    "AI_TIMEOUT_SECONDS": "60"
   }
 }

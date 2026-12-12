@@ -10,3 +10,6 @@ tests
 *.bat
 /storage/*
 !/storage/.gitkeep
+database/database.sqlite
+database/database.sqlite-*
+

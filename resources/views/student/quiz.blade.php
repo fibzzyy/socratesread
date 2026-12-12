@@ -104,7 +104,8 @@
         .quiz-room-grid[data-is-locked="1"] .quiz-card-footer > div > a:nth-of-type(2) { grid-area: challenge; }
         .quiz-room-grid[data-is-locked="1"] .quiz-card-footer [data-btn-next] { grid-area: next; }
         .quiz-room-grid[data-is-locked="1"] .quiz-card-footer > div > a,
-        .quiz-room-grid[data-is-locked="1"] .quiz-card-footer [data-btn-next] {
+        .quiz-room-grid[data-is-locked="1"] .quiz-card-footer [data-btn-next],
+        .quiz-room-grid[data-is-locked="1"] .quiz-card-footer [data-btn-prev] {
             width: 100%;
             min-width: 0;
             min-height: 38px;
@@ -113,8 +114,13 @@
             padding-inline: 7px;
             font-size: 9px;
             text-align: center;
+            white-space: normal;
+            line-height: 1.25;
         }
-        @media (max-width: 767px) {
+        .quiz-room-grid[data-is-locked="1"] .quiz-card-footer svg {
+            flex-shrink: 0;
+        }
+        @media (max-width: 1320px) {
             .quiz-room-grid[data-is-locked="1"] .quiz-card-footer {
                 grid-template-columns: repeat(2, minmax(0, 1fr));
                 grid-template-areas: "previous next" "progress challenge";
@@ -129,17 +135,29 @@
             <h1 id="quiz-heading-title">{{ $modeTitle }}</h1>
             <p class="welcome-subtitle">{{ $modeSubtitle }}</p>
         </div>
-        <div class="flex items-center gap-2.5">
+        <div class="flex flex-wrap items-center gap-2.5">
             <a class="back-link" href="{{ route('quiz.index') }}" title="Kembali ke Tantangan Socrates">
                 <x-icon name="arrow-left" /> <span>Kembali</span>
             </a>
-            @if ($isLocked)
+            @if (session('notice'))
+        <div class="mb-4 rounded-xl border border-blue-200 bg-blue-50/90 px-4 py-3 text-xs font-medium text-blue-900" role="status">
+            {{ session('notice') }}
+        </div>
+    @endif
+
+    @if ($isLocked)
                 <a class="back-link !bg-purple-50 !text-purple-700 !border-purple-200 hover:!bg-purple-100" href="{{ route('progress') }}" title="Lihat Progress Belajar">
                     <x-icon name="trending-up" /> <span>Lihat Progress</span>
                 </a>
             @endif
         </div>
     </section>
+
+    @if (session('notice'))
+        <div class="mb-4 rounded-xl border border-blue-200 bg-blue-50/90 px-4 py-3 text-xs font-medium text-blue-900" role="status">
+            {{ session('notice') }}
+        </div>
+    @endif
 
     @if ($isLocked)
         <div class="mb-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 rounded-xl border border-emerald-200 bg-emerald-50/90 p-4 text-emerald-900 shadow-xs" role="alert">
@@ -148,7 +166,7 @@
                     <x-icon name="lock" class="w-5 h-5" />
                 </div>
                 <div>
-                    <div class="flex items-center gap-2">
+                    <div class="flex flex-wrap items-center gap-2">
                         <h2 class="text-xs font-bold uppercase tracking-wider text-emerald-900">Hasil Pengerjaan Terkunci & Tersimpan</h2>
                         <span class="rounded bg-emerald-600 px-2 py-0.5 text-[10px] font-bold text-white">Skor {{ $attempt->score }}/100</span>
                         <span class="rounded bg-blue-600 px-2 py-0.5 text-[10px] font-bold text-white">+{{ $attempt->xp_awarded ?? 0 }} XP</span>
@@ -156,10 +174,21 @@
                     <p class="text-xs text-emerald-700 mt-1">Diselesaikan pada {{ $attempt->completed_at ? $attempt->completed_at->locale('id')->translatedFormat('d F Y, H:i') : 'sebelumnya' }} · Menjawab benar <strong>{{ $attempt->correct_count }}</strong> dari <strong>{{ $attempt->total_questions }}</strong> soal.</p>
                 </div>
             </div>
-            <div class="flex items-center gap-2 self-start sm:self-center">
+            <div class="flex flex-wrap items-center gap-2 self-start sm:self-center">
                 <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-emerald-800 border border-emerald-200 shadow-2xs">
                     <x-icon name="shield-check" class="w-4 h-4 text-emerald-600" /> Mode Review Kunci Jawaban
                 </span>
+                @if (! empty($canRetryDemo))
+                    <form method="POST" action="{{ route('quiz.retry') }}">
+                        @csrf
+                        <input type="hidden" name="document_id" value="{{ $document->id }}">
+                        <input type="hidden" name="mode" value="{{ $mode }}">
+                        <button type="submit" class="inline-flex items-center gap-1.5 rounded-lg border border-emerald-700 bg-emerald-700 px-3 py-1.5 text-xs font-bold text-white shadow-xs transition hover:bg-emerald-800 cursor-pointer">
+                            <x-icon name="rotate-ccw" class="w-3.5 h-3.5" />
+                            <span>Ulangi Tantangan</span>
+                        </button>
+                    </form>
+                @endif
             </div>
         </div>
     @endif
@@ -336,12 +365,12 @@
 
             <article class="panel quiz-card-panel" aria-labelledby="question-title">
                 <div class="quiz-toolbar">
-                    <div class="flex items-center gap-2.5">
+                    <div class="flex flex-wrap items-center gap-2.5">
                         <span class="text-[11px] font-bold text-slate-500 uppercase tracking-wider" data-q-counter>SOAL 1 DARI {{ $questionsPayload->count() }}</span>
                         <span class="rounded bg-blue-50 px-2 py-0.5 text-[10px] font-semibold text-blue-700 border border-blue-200/60">{{ mb_strtoupper($document->category) }}</span>
                     </div>
 
-                    <div class="flex items-center gap-2">
+                    <div class="flex flex-wrap items-center gap-2">
                         <!-- Sound FX Toggle -->
                         <button type="button" class="sound-toggle-btn" data-sound-toggle aria-label="Pengaturan suara game">
                             <span data-sound-icon>🔊</span> <span data-sound-label class="hidden sm:inline">Suara ON</span>
@@ -393,8 +422,14 @@
                         <x-icon name="arrow-left" /> <span>Sebelumnya</span>
                     </button>
 
-                    <div class="flex items-center gap-2">
-                        @if ($isLocked)
+                    <div class="flex flex-wrap items-center gap-2">
+                        @if (session('notice'))
+        <div class="mb-4 rounded-xl border border-blue-200 bg-blue-50/90 px-4 py-3 text-xs font-medium text-blue-900" role="status">
+            {{ session('notice') }}
+        </div>
+    @endif
+
+    @if ($isLocked)
                             <a class="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold rounded-xl border border-purple-200 text-purple-700 bg-purple-50 hover:bg-purple-100 transition no-underline shadow-2xs" href="{{ route('progress') }}">
                                 <x-icon name="trending-up" class="w-4 h-4 text-purple-600 shrink-0" /> <span>Lihat Progress</span>
                             </a>
@@ -474,7 +509,13 @@
                 <div class="text-[11px] text-slate-500 border-t border-slate-100 pt-3 mt-3 flex items-center justify-between">
                     <span class="flex items-center gap-1.5"><i class="w-2.5 h-2.5 rounded-full bg-blue-600 inline-block"></i> Dijawab</span>
                     <span class="flex items-center gap-1.5"><i class="w-2.5 h-2.5 rounded-full bg-slate-200 inline-block"></i> Belum</span>
-                    @if ($isLocked)
+                    @if (session('notice'))
+        <div class="mb-4 rounded-xl border border-blue-200 bg-blue-50/90 px-4 py-3 text-xs font-medium text-blue-900" role="status">
+            {{ session('notice') }}
+        </div>
+    @endif
+
+    @if ($isLocked)
                         <span class="flex items-center gap-1.5"><i class="w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block"></i> Benar</span>
                     @endif
                 </div>
@@ -484,7 +525,7 @@
 
     <!-- Modal Konfirmasi & Peringatan Pengumpulan Jawaban -->
     <div id="quizSubmitModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs transition-opacity" role="dialog" aria-modal="true">
-        <div class="bg-white rounded-3xl p-6 sm:p-8 max-w-md w-full shadow-2xl border border-slate-100 text-center transform transition-all scale-100">
+        <div class="relative bg-white rounded-3xl p-6 sm:p-8 max-w-md w-full shadow-2xl border border-slate-100 text-center transform transition-all scale-100">
             <!-- Dynamic Icon Container -->
             <div id="modalIconContainer" class="w-16 h-16 rounded-2xl mx-auto mb-4 grid place-items-center bg-amber-100 text-amber-600">
                 <x-icon name="alert-triangle" class="w-8 h-8" />
@@ -530,6 +571,46 @@
     // Element Selectors
     const appShell = document.querySelector('.app-shell');
     const root = document.querySelector('[data-quiz]');
+
+    // LocalStorage Draft Management (Ketahanan Offline & Auto-Save)
+    const attemptId = String(root?.dataset?.attemptId || '');
+    const draftStorageKey = 'socrates_quiz_draft_' + attemptId;
+
+    if (!isLocked && attemptId) {
+        try {
+            const rawDraft = localStorage.getItem(draftStorageKey);
+            if (rawDraft) {
+                const draft = JSON.parse(rawDraft);
+                if (draft && typeof draft === 'object' && Object.keys(draft).length > 0) {
+                    savedAnswers = Object.assign({}, draft, savedAnswers);
+                }
+            }
+        } catch (e) {
+            console.warn('Gagal memulihkan draft kuis dari localStorage:', e);
+        }
+    }
+
+    const persistDraftToStorage = () => {
+        if (!isLocked && attemptId) {
+            try {
+                localStorage.setItem(draftStorageKey, JSON.stringify(savedAnswers));
+            } catch (e) {}
+        }
+    };
+
+    window.addEventListener('offline', () => {
+        if (!isLocked) {
+            const sp = root?.querySelector('[data-speech-text]');
+            if (sp) sp.textContent = '⚠️ Koneksi internet terputus. Jawaban Anda tetap aman tersimpan di perangkat (offline mode) dan dapat dilanjutkan.';
+        }
+    });
+
+    window.addEventListener('online', () => {
+        if (!isLocked) {
+            const sp = root?.querySelector('[data-speech-text]');
+            if (sp) sp.textContent = '✓ Koneksi internet kembali terhubung. Anda dapat melanjutkan kuis secara normal.';
+        }
+    });
     const qCounter = root.querySelector('[data-q-counter]');
     const qText = root.querySelector('[data-q-text]');
     const optionsList = root.querySelector('[data-options-list]');
@@ -733,6 +814,7 @@
                         // BATALKAN PILIHAN (Deselect)
                         playSfx('cancel');
                         delete savedAnswers[String(q.id)];
+                        persistDraftToStorage();
                         btn.classList.remove('is-selected');
                         btn.setAttribute('aria-checked', 'false');
                         const checkEl = btn.querySelector('.zep-selected-badge');
@@ -758,6 +840,7 @@
                         btn.appendChild(newBadge);
 
                         savedAnswers[String(q.id)] = opt.key;
+                        persistDraftToStorage();
                         speechText.textContent = `Kamu memilih opsi ${opt.key}! (Klik lagi untuk membatalkan).`;
                         updateNumberGridUI();
                     }
@@ -903,6 +986,9 @@
             }
 
             const result = await response.json();
+            try {
+                localStorage.removeItem(draftStorageKey);
+            } catch (e) {}
             isLocked = true;
             root.dataset.isLocked = '1';
 

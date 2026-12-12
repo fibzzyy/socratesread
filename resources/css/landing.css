@@ -91,7 +91,7 @@
         height: 330px;
     }
     .book-stage.is-open {
-        transform: translateX(76px) scale(0.78) !important;
+        transform: translate(76px, 34px) scale(0.75) !important;
     }
     .book-cover-front-face {
         padding: 14px 10px;
@@ -111,7 +111,7 @@
         height: 420px;
     }
     .book-stage.is-open {
-        transform: translateX(128px) scale(0.85) !important;
+        transform: translate(117px, 50px) scale(0.78) !important;
     }
 }
 
@@ -122,6 +122,12 @@
     }
     .book-stage.is-open {
         transform: translateX(180px);
+    }
+}
+
+@media (min-width: 1024px) and (max-width: 1359px) {
+    .book-stage.is-open {
+        transform: translateX(140px) scale(0.78);
     }
 }
 
@@ -580,16 +586,6 @@
     transform: scale(1.4);
 }
 
-/* Intro controls */
-.book-intro-controls {
-    margin-top: 2rem;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 1rem;
-    z-index: 20;
-}
-
 .btn-open-book {
     display: inline-flex;
     align-items: center;
@@ -782,12 +778,27 @@
 
 .book-intro-overlay.is-book-open .intro-owl-popup:not(.is-dragging):not(.is-custom-placed),
 .book-intro-overlay.is-book-open .intro-owl-flight:not(.is-dragging):not(.is-custom-placed) {
-    /* Desktop (>= 1024px): anchored to top-right corner, 100% clear of the 2-page book spread */
+    /* Large Desktop (>= 1360px): anchored to top-right corner, clear of the 2-page book spread */
     left: auto;
-    right: clamp(1.5rem, 4vw, 5rem);
+    right: clamp(1.5rem, 3vw, 4.5rem);
     top: clamp(4.5rem, 10vh, 6.5rem);
-    transform: scale(0.88);
+    transform-origin: top right;
+    --owl-flight-scale: 0.84;
+    transform: scale(var(--owl-flight-scale));
     animation: owlFlightHoverDesktop 3.2s ease-in-out infinite 0.9s;
+}
+
+@media (min-width: 1024px) and (max-width: 1359px) {
+    .book-intro-overlay.is-book-open .intro-owl-popup:not(.is-dragging):not(.is-custom-placed),
+    .book-intro-overlay.is-book-open .intro-owl-flight:not(.is-dragging):not(.is-custom-placed) {
+        left: auto;
+        right: 16px;
+        top: 4.75rem;
+        transform-origin: top right;
+        --owl-flight-scale: 0.65;
+        transform: scale(var(--owl-flight-scale));
+        animation: owlFlightHoverDesktop 3.2s ease-in-out infinite 0.9s;
+    }
 }
 
 @media (min-width: 640px) and (max-width: 1023px) {
@@ -795,8 +806,10 @@
     .book-intro-overlay.is-book-open .intro-owl-flight:not(.is-dragging):not(.is-custom-placed) {
         left: 50%;
         right: auto;
-        top: 65px;
-        transform: translate(-50%, 0) scale(0.68);
+        top: 16px;
+        transform-origin: top center;
+        --owl-flight-scale: 0.58;
+        transform: translate(-50%, 0) scale(var(--owl-flight-scale));
         animation: owlFlightHoverTablet 3.2s ease-in-out infinite 0.9s;
     }
 }
@@ -806,8 +819,10 @@
     .book-intro-overlay.is-book-open .intro-owl-flight:not(.is-dragging):not(.is-custom-placed) {
         left: 50%;
         right: auto;
-        top: 36px;
-        transform: translate(-50%, 0) scale(0.58);
+        top: 14px;
+        transform-origin: top center;
+        --owl-flight-scale: 0.52;
+        transform: translate(-50%, 0) scale(var(--owl-flight-scale));
         animation: owlFlightHoverMobile 3.2s ease-in-out infinite 0.9s;
     }
 }
@@ -897,28 +912,28 @@
 
 @keyframes owlFlightHoverDesktop {
     0%, 100% {
-        transform: scale(0.88) translateY(0) rotate(0deg);
+        transform: scale(var(--owl-flight-scale, 0.84)) translateY(0) rotate(0deg);
     }
     50% {
-        transform: scale(0.9) translateY(-8px) rotate(-1.5deg);
+        transform: scale(calc(var(--owl-flight-scale, 0.84) + 0.02)) translateY(-8px) rotate(-1.5deg);
     }
 }
 
 @keyframes owlFlightHoverTablet {
     0%, 100% {
-        transform: translate(-50%, 0) scale(0.68) rotate(0deg);
+        transform: translate(-50%, 0) scale(var(--owl-flight-scale, 0.58)) rotate(0deg);
     }
     50% {
-        transform: translate(-50%, -6px) scale(0.7) rotate(-1.5deg);
+        transform: translate(-50%, -6px) scale(calc(var(--owl-flight-scale, 0.58) + 0.02)) rotate(-1.5deg);
     }
 }
 
 @keyframes owlFlightHoverMobile {
     0%, 100% {
-        transform: translate(-50%, 0) scale(0.58) rotate(0deg);
+        transform: translate(-50%, 0) scale(var(--owl-flight-scale, 0.52)) rotate(0deg);
     }
     50% {
-        transform: translate(-50%, 0) scale(0.60) translateY(-4px) rotate(-1.5deg);
+        transform: translate(-50%, 0) scale(calc(var(--owl-flight-scale, 0.52) + 0.02)) translateY(-4px) rotate(-1.5deg);
     }
 }
 
@@ -1106,7 +1121,6 @@
     align-items: center;
     justify-content: center;
     width: 100%;
-    max-width: 340px;
     margin-left: auto;
     margin-right: auto;
     position: relative;
@@ -1327,7 +1341,6 @@
 .athena-speech-bubble {
     position: relative;
     width: 100%;
-    max-width: 320px;
     margin-left: auto;
     margin-right: auto;
     margin-bottom: 0.875rem;

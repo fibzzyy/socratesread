@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Auth;
 use App\Http\Controllers\Controller;
 use App\Mail\VerifyEmailOtpMail;
 use App\Models\User;
+use App\Services\OtpAttemptLimiter;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
@@ -16,6 +17,10 @@ use Illuminate\View\View;
 
 class RegisteredUserController extends Controller
 {
+    public function __construct(
+        private readonly OtpAttemptLimiter $otpAttemptLimiter,
+    ) {}
+
     public function create(): View|RedirectResponse
     {
         if (! auth()->check()) {
@@ -97,10 +102,22 @@ class RegisteredUserController extends Controller
             ]
         );
 
+        $this->otpAttemptLimiter->clear("email_verify:{$user->id}");
+
         try {
             Mail::to($user->email)->send(new VerifyEmailOtpMail($user, $otp));
         } catch (\Throwable $e) {
             Log::error('Gagal mengirim email OTP pendaftaran: ' . $e->getMessage());
+
+            $user->update([
+                'otp_code' => null,
+                'otp_expires_at' => null,
+            ]);
+            $request->session()->forget('pending_user_id');
+
+            return back()
+                ->withInput($request->except('password', 'password_confirmation'))
+                ->withErrors(['email' => 'Gagal mengirim kode OTP ke email Anda. Pastikan alamat email valid atau coba beberapa saat lagi.']);
         }
 
         $request->session()->put('pending_user_id', $user->id);

@@ -10,6 +10,7 @@ use App\Models\TeacherClass;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
 class ReportController extends Controller
@@ -54,13 +55,119 @@ class ReportController extends Controller
         ]);
     }
 
+    public function learningDiagnostics(Request $request, \App\Services\AI\Contracts\LanguageModel $languageModel): \Illuminate\Http\JsonResponse
+    {
+        $teacher = $request->user();
+        $reportData = $this->buildReportData($request, $teacher);
+
+        $className = $reportData['selectedClass'] ? $reportData['selectedClass']->name : 'Kelas';
+        $category = $reportData['selectedCategory'] && $reportData['selectedCategory'] !== 'all' ? $reportData['selectedCategory'] : 'Seluruh Mapel';
+        $totalStudents = $reportData['totalStudentsCount'];
+        $classAvg = $reportData['classAverage'];
+        $passRate = $reportData['passRate'];
+        $docs = $reportData['documents'];
+
+        $docSummary = [];
+        foreach ($docs as $d) {
+            $st = $reportData['docStats'][$d->id] ?? null;
+            if ($st && $st['average'] !== null) {
+                $docSummary[] = "{$d->title} (Rata-rata: {$st['average']}, Tuntas: {$st['completed_count']}/{$totalStudents})";
+            }
+        }
+        $docSummaryText = ! empty($docSummary) ? implode("\n- ", $docSummary) : 'Belum ada data nilai materi.';
+
+        $cacheKey = 'learning-diagnostics:' . $teacher->id . ':' . hash('sha256', json_encode([
+            'class_id' => $reportData['selectedClass']?->id,
+            'category' => $reportData['selectedCategory'],
+            'assessment_type' => $reportData['assessmentType'],
+            'total_students' => $totalStudents,
+            'class_avg' => $classAvg,
+            'pass_rate' => $passRate,
+            'doc_summary' => $docSummary,
+        ]));
+
+        $cachedDiagnostic = Cache::get($cacheKey);
+        if (is_string($cachedDiagnostic) && trim($cachedDiagnostic) !== '') {
+            return response()->json([
+                'success' => true,
+                'class_name' => $className,
+                'category' => $category,
+                'class_average' => $classAvg,
+                'pass_rate' => $passRate,
+                'diagnostic' => trim($cachedDiagnostic),
+                'cached' => true,
+            ]);
+        }
+
+        $diagnostic = null;
+
+        if ($languageModel->isConfigured()) {
+            try {
+                $prompt = <<<PROMPT
+Data Hasil Belajar Siswa:
+- Kelas: {$className}
+- Mata Pelajaran: {$category}
+- Jumlah Siswa Terdaftar: {$totalStudents}
+- Rata-rata Kelas: {$classAvg}/100
+- Tingkat Ketuntasan (KKM 75): {$passRate}%
+- Capaian Materi Bacaan:
+- {$docSummaryText}
+
+Tugas:
+Susun ringkasan analisis diagnostik pembelajaran (Learning Diagnostics) dalam 2-3 paragraf ringkas, tajam, dan solutif berbahasa Indonesia:
+1. Analisis Penguasaan Konsep: Bagian mana yang sudah dikuasai mayoritas siswa dengan baik.
+2. Analisis Titik Lemah / Miskonsepsi: Di mana letak kendala pemahaman atau penalaran kritis (misal analisis sebab-akibat, perbandingan, atau studi kasus).
+3. Rekomendasi Tindak Lanjut Pedagogis: Langkah konkret yang disarankan untuk guru lakukan di pertemuan berikutnya (misal apersepsi, kuis remedial terarah, atau scaffolding studi kasus).
+PROMPT;
+
+                $diagnostic = $languageModel->respond(
+                    [['role' => 'user', 'content' => $prompt]],
+                    'Kamu adalah Konsultan Evaluasi & Diagnostik Pembelajaran Berbasis AI untuk Guru.'
+                );
+            } catch (\Throwable $e) {
+                \Illuminate\Support\Facades\Log::warning('Learning diagnostics AI failed: ' . $e->getMessage());
+            }
+        }
+
+        if (is_string($diagnostic) && trim($diagnostic) !== '') {
+            $cleanDiagnostic = trim($diagnostic);
+            Cache::put(
+                $cacheKey,
+                $cleanDiagnostic,
+                now()->addMinutes((int) config('ai.limits.diagnostics_cache_minutes', 15))
+            );
+
+            return response()->json([
+                'success' => true,
+                'class_name' => $className,
+                'category' => $category,
+                'class_average' => $classAvg,
+                'pass_rate' => $passRate,
+                'diagnostic' => $cleanDiagnostic,
+                'cached' => false,
+            ]);
+        }
+
+        $fallbackDiagnostic = "Berdasarkan rekap capaian {$className} pada materi {$category}, rata-rata pencapaian kelas berada di angka {$classAvg}/100 dengan tingkat ketuntasan {$passRate}%. Mayoritas siswa menunjukkan pemahaman yang cukup stabil pada konsep dasar materi.\n\nNamun demikian, siswa yang belum mencapai KKM memerlukan perhatian khusus pada soal-soal penalaran tingkat tinggi (HOTS) dan evaluasi hubungan kausal antar-bagian materi.\n\nDisarankan untuk memberikan penekanan konsep (scaffolding) dan ulasan terarah selama 10–15 menit di awal pertemuan berikutnya sebelum memulai bab baru.";
+
+        return response()->json([
+            'success' => true,
+            'class_name' => $className,
+            'category' => $category,
+            'class_average' => $classAvg,
+            'pass_rate' => $passRate,
+            'diagnostic' => trim($fallbackDiagnostic),
+            'cached' => false,
+        ]);
+    }
+
     private function buildReportData(Request $request, User $teacher): array
     {
         // 1. Ambil seluruh kelas yang diampu guru ini
         $classes = $teacher->teacherClasses()->orderBy('name')->get();
 
         // 2. Tentukan kelas yang dipilih (default: kelas pertama jika ada)
-        $selectedClassId = $request->query('class_id');
+        $selectedClassId = $request->input('class_id', $request->query('class_id'));
         $selectedClass = null;
         if ($selectedClassId) {
             $selectedClass = $classes->firstWhere('id', (int) $selectedClassId);
@@ -103,10 +210,12 @@ class ReportController extends Controller
         }
 
         if ($selectedClass && $selectedClass->target_grade) {
-            $docsQuery->where(function ($q) use ($selectedClass) {
+            $gradeStr = (string) $selectedClass->target_grade;
+            $docsQuery->where(function ($q) use ($gradeStr) {
                 $q->whereNull('target_grade')
-                  ->orWhere('target_grade', 0)
-                  ->orWhere('target_grade', $selectedClass->target_grade);
+                  ->orWhere('target_grade', '')
+                  ->orWhere('target_grade', 'all')
+                  ->orWhere('target_grade', $gradeStr);
             });
         }
 

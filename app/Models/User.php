@@ -15,6 +15,27 @@ class User extends Authenticatable
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable;
 
+    public const DEMO_EMAILS = ['guru.demo@socratesread.id', 'siswa.demo@socratesread.id'];
+
+    public static function isDemoEmail(?string $email): bool
+    {
+        if (! is_string($email) || trim($email) === '') {
+            return false;
+        }
+
+        $demoEmails = array_map(
+            static fn ($item): string => strtolower(trim((string) $item)),
+            array_values((array) config('auth.demo_accounts', self::DEMO_EMAILS))
+        );
+
+        return in_array(strtolower(trim($email)), $demoEmails, true);
+    }
+
+    public function isDemoAccount(): bool
+    {
+        return self::isDemoEmail($this->email);
+    }
+
     /**
      * The attributes that are mass assignable.
      *

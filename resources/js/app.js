@@ -21,6 +21,7 @@ document.querySelectorAll('[data-class-qr-code]').forEach((canvas) => {
     };
 
     details?.addEventListener('toggle', render);
+    if (details?.open) render();
 });
 
 document.querySelectorAll('[data-open-qr-presentation]').forEach((button) => {

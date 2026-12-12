@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\ReadingSession;
 use App\Models\SocraticQuestion;
 use App\Models\StudentAnswer;
+use App\Models\User;
 use App\Services\Evaluation\AnswerEvaluationPipeline;
 use App\Services\GamificationService;
 use Illuminate\Http\JsonResponse;
@@ -51,6 +52,8 @@ class ChallengeController extends Controller
             return redirect()->route('reading')->with('notice', 'Mulai atau lanjutkan bacaan sebelum mengerjakan tantangan.');
         }
 
+        abort_unless($session->document && $session->document->isAvailableForStudents(), 404);
+
         if ($session->document->questions()->count() < 5) {
             $processor = app(\App\Services\AI\DocumentAiProcessor::class);
             $aiData = $processor->processWithHeuristics($session->document->body, $session->document->title, $session->document->category);
@@ -92,8 +95,10 @@ class ChallengeController extends Controller
             ];
         });
         $isLocked = $session->isCompleted();
+        $isDemoStudent = $this->isDemoStudent(auth()->user());
+        $canRetryDemo = $isLocked && $isDemoStudent;
 
-        return view('student.challenge', compact('session', 'questions', 'challengeQuestions', 'savedAnswers', 'savedEvaluations', 'isLocked'));
+        return view('student.challenge', compact('session', 'questions', 'challengeQuestions', 'savedAnswers', 'savedEvaluations', 'isLocked', 'isDemoStudent', 'canRetryDemo'));
     }
 
     public function saveAnswer(Request $request, AnswerEvaluationPipeline $evaluator): JsonResponse
@@ -109,6 +114,8 @@ class ChallengeController extends Controller
             ->whereKey($data['session_id'])
             ->where('user_id', $request->user()->id)
             ->firstOrFail();
+
+        abort_unless($session->document && $session->document->isAvailableForStudents(), 404);
 
         if ($session->isCompleted()) {
             return response()->json([
@@ -177,5 +184,43 @@ class ChallengeController extends Controller
         });
 
         return response()->json(['completed' => true, 'xp_awarded' => $xpAwarded]);
+    }
+
+    public function retry(Request $request): RedirectResponse
+    {
+        abort_unless($this->isDemoStudent($request->user()), 403, 'Fitur ulangi tantangan hanya tersedia untuk akun demo.');
+
+        $data = $request->validate(['session_id' => ['required', 'integer']]);
+        $session = ReadingSession::query()
+            ->with('document')
+            ->whereKey($data['session_id'])
+            ->where('user_id', $request->user()->id)
+            ->firstOrFail();
+
+        abort_unless($session->document && $session->document->isAvailableForStudents(), 404);
+
+        DB::transaction(function () use ($session): void {
+            $session->answers()->delete();
+            $session->update([
+                'status' => 'in_progress',
+                'completed_at' => null,
+                'progress_percent' => 100,
+            ]);
+        });
+
+        return redirect()
+            ->route('challenge', ['session' => $session->id])
+            ->with('notice', 'Tantangan Socrates direset. Silakan coba kerjakan ulang!');
+    }
+
+    private function isDemoStudent(?User $user): bool
+    {
+        if (! $user || $user->role !== 'student') {
+            return false;
+        }
+
+        $demoEmail = (string) config('auth.demo_accounts.student', 'siswa.demo@socratesread.id');
+
+        return strcasecmp($user->email, $demoEmail) === 0;
     }
 }

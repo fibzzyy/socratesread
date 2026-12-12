@@ -4,6 +4,7 @@ namespace App\Services\AI;
 
 use App\Models\Document;
 use App\Models\TeacherChallenge;
+use App\Services\AI\CascadeLanguageModelProvider;
 use App\Services\AI\Contracts\LanguageModel;
 use App\Services\Evaluation\Layers\SemanticSimilarityEvaluator;
 use App\Services\ReadingMaterialFormatter;
@@ -22,6 +23,13 @@ class DocumentAiProcessor
     ) {
         $this->formatter = $formatter ?? new ReadingMaterialFormatter();
         $this->similarity = $similarity ?? new SemanticSimilarityEvaluator();
+    }
+
+    public function getLastUsedProvider(): ?string
+    {
+        return $this->languageModel instanceof CascadeLanguageModelProvider
+            ? $this->languageModel->getLastUsedProvider()
+            : (string) config('ai.provider');
     }
 
     /**
@@ -175,7 +183,7 @@ class DocumentAiProcessor
 PENTING: LANGSUNG mulai output dengan karakter '{' tanpa salam, kata pengantar, analisis, atau monolog pembuka. Jawab HANYA dalam format JSON valid.
 
 Kamu adalah Kurator Literasi & Asesor Berpikir Kritis Taksonomi Bloom SocratesRead AI (setara standar tinggi Challenge Socrates).
-Tugasmu adalah membaca KESELURUHAN isi materi bacaan (dari paragraf awal hingga penutup) lalu menyusun intisari materi, tepat 5 soal esai penalaran kritis analitis HOTS (Bloom C3–C5), serta 10 butir soal kuis pilihan ganda berbasis skenario/studi kasus nyata.
+Tugasmu adalah membaca KESELURUHAN isi materi bacaan untuk memahami topik dan konsep intinya secara utuh, lalu menyusun intisari materi, tepat 5 soal esai analitis (Bloom C2–C5), serta 10 butir soal kuis pilihan ganda yang berfokus pada substansi & konsep materi pelajaran.
 
 Format output WAJIB HANYA berupa JSON valid tanpa teks lain:
 {
@@ -184,38 +192,38 @@ Format output WAJIB HANYA berupa JSON valid tanpa teks lain:
     {
       "s": "C4 Menganalisis",
       "d": "easy",
-      "q": "Pertanyaan esai analitis mendalam (Bloom C3–C5) tanpa awalan klise 'Berdasarkan teks...'",
-      "c": "Konteks singkat atau fokus pemikiran yang membantu siswa mengarahkan jawaban",
-      "h": "Kunci jawaban model yang komprehensif, akurat, dan substantif (2-4 kalimat) yang benar-benar menjawab tuntas seluruh aspek pertanyaan sesuai fakta materi.",
-      "r": "Kutipan kalimat asli dari teks materi yang menjadi rujukan bukti langsung kunci jawaban."
+      "q": "Pertanyaan esai konseptual & analitis (Bloom C2–C5) tentang gagasan inti, alasan, hubungan sebab-akibat, atau penerapan konsep materi tanpa merujuk redaksi kalimat atau paragraf ke-N.",
+      "c": "Konteks singkat atau fokus konsep yang membantu siswa mengarahkan jawaban",
+      "h": "Kunci jawaban model yang komprehensif, akurat, dan substantif (2-4 kalimat) yang benar-benar menjawab tuntas seluruh aspek pertanyaan sesuai substansi materi.",
+      "r": "Kutipan kalimat inti dari materi yang menjadi rujukan konsep kunci jawaban."
     }
   ],
   "quiz_questions": [
     {
-      "q": "Pertanyaan PG berbobot kritis (skenario kasus / perbandingan konsep / evaluasi keputusan / analisis aturan) tanpa menyalin kalimat mentah?",
-      "a": "Pilihan A (ringkas, satu kategori, masuk akal)",
-      "b": "Pilihan B (ringkas, satu kategori, masuk akal)",
-      "c": "Pilihan C (ringkas, satu kategori, masuk akal)",
-      "d": "Pilihan D (ringkas, satu kategori, masuk akal)",
+      "q": "Pertanyaan PG tentang konsep dasar/inti materi (pengertian utama, fungsi, contoh langsung) atau pemahaman & penerapan konsep (sebab-akibat, perbandingan, studi kasus/hitungan sederhana)?",
+      "a": "Pilihan A (ringkas, konseptual, satu kategori, masuk akal)",
+      "b": "Pilihan B (ringkas, konseptual, satu kategori, masuk akal)",
+      "c": "Pilihan C (ringkas, konseptual, satu kategori, masuk akal)",
+      "d": "Pilihan D (ringkas, konseptual, satu kategori, masuk akal)",
       "k": "A",
-      "e": "Penjelasan lengkap ringkas 1-2 kalimat MENGAPA pilihan tersebut benar berdasarkan fakta materi."
+      "e": "Penjelasan ringkas dan jelas 1-2 kalimat MENGAPA pilihan tersebut benar berdasarkan konsep materi."
     }
   ]
 }
 
 ATURAN KETAT:
-1. questions: Wajib tepat 5 butir esai analitis HOTS Taksonomi Bloom C3 sampai C5 (urutan: Soal 1 C3 mudah, Soal 2 C4 sedang, Soal 3 C4 sedang, Soal 4 C4/C5 sulit, Soal 5 C5 sulit evaluasi).
-   - DILARANG membuat soal hafalan definisi dangkal ("Jelaskan konsep utama...", "Apa pengertian...").
-   - Soal harus menguji pemahaman mendalam, korelasi antar-bagian, implikasi kaidah, atau pemecahan dilema.
-   - Field "h" (kunci jawaban) WAJIB berupa uraian jawaban model yang lengkap dan logis, BUKAN daftar pustaka, nama pengarang, atau instruksi guru.
-2. quiz_questions: Wajib 10 butir pilihan ganda berjenjang Taksonomi Bloom C1 sampai C5 (termasuk minimal 2 soal C5 Mengevaluasi):
-   - Soal harus menantang penalaran kritis: sajikan kasus nyata, evaluasi kesalahan penerapan, atau analisis komparasi.
-   - DILARANG menyalin kalimat mentah dari materi ke soal atau opsi pilihan.
-   - Keempat opsi (a, b, c, d) wajib berada dalam satu kelompok kategori yang seimbang, masuk akal, dan menggunakan Bahasa Indonesia baku yang wajar (DILARANG potongan kata rusak/tabel).
-3. Kunci 'k' adalah tepat satu huruf: A, B, C, atau D.
-4. ATURAN WAJIB SOAL BERBASIS KASUS / CERITA / PARAGRAF:
-   - DILARANG KERAS menggunakan kata rujukan buta seperti "pada teks di atas", "dalam cerita di atas", atau "pada bacaan ini" tanpa menyertakan teksnya.
-   - Jika pertanyaan menganalisis penggalan teks, cerita, draf yang salah, atau kasus tertentu: KUTIPAN TEKS TERSEBUT WAJIB DISERTAKAN LANGSUNG di dalam kalimat pertanyaan (misal: 'Perhatikan cuplikan berikut: "[kutipan]". Berdasarkan cuplikan tersebut, analisislah...') atau dituliskan lengkap pada field "c" (context) agar soal berdiri sendiri (self-contained) dan jelas bagi siswa.
+1. FOKUS SUBSTANSI & KONSEP MATERI (WAJIB UNTUK ESSAY & KUIS):
+   - Seimbangkan soal antara **konsep dasar & inti materi** (pengertian utama, fungsi/peran, tujuan, atau contoh langsung) dan **pemahaman & penerapan konsep** (hubungan sebab-akibat, perbandingan konsep, studi kasus nyata, atau hitungan sederhana sesuai bidang studi).
+   - DILARANG KERAS membuat soal yang terlalu rinci ke redaksi atau susunan kalimat bacaan (misalnya menanyakan bunyi/frasa persis dari kalimat tertentu, mencocokkan potongan kutipan literal teks, atau merujuk "pada kalimat tersebut" / "paragraf ke-N"). Fokuslah penuh pada pemahaman isi & konsep pelajaran.
+2. questions: Wajib tepat 5 butir esai penalaran & pemahaman konsep (urutan berjenjang Bloom C2–C5 dari mudah ke sulit: 2 soal konsep inti & fungsi/alasan, 2 soal analisis sebab-akibat/perbandingan, 1 soal evaluasi/penerapan nyata).
+   - Field "h" (kunci jawaban) WAJIB berupa uraian jawaban model yang lengkap dan logis sesuai materi, BUKAN daftar pustaka, nama pengarang, atau instruksi guru.
+3. quiz_questions: Wajib 10 butir pilihan ganda berimbang (~5 soal konsep dasar/inti materi C1–C3 + ~5 soal pemahaman, analisis, dan penerapan C3–C5):
+   - DILARANG menyalin kalimat mentah dari materi ke soal atau opsi pilihan. Susun opsi jawaban secara ringkas dan konseptual.
+   - Keempat opsi (a, b, c, d) wajib unik, berada dalam satu kelompok kategori yang seimbang, masuk akal, dan menggunakan bahasa yang wajar (DILARANG potongan kata rusak/tabel).
+4. Kunci 'k' adalah tepat satu huruf: A, B, C, atau D.
+5. ATURAN WAJIB SOAL BERBASIS KASUS / CERITA / HITUNGAN:
+   - DILARANG KERAS menggunakan kata rujukan buta seperti "pada teks di atas", "dalam cerita di atas", atau "pada bacaan ini" tanpa menyertakan konteks kasusnya.
+   - Jika pertanyaan menganalisis cuplikan teks, kasus, atau soal hitungan tertentu: SERTAKAN data/cuplikan kasusnya langsung di dalam kalimat pertanyaan atau field "c" agar soal berdiri sendiri (self-contained) dan jelas bagi siswa.
    - Jika materi Matematika / Sains, gunakan notasi rumus LaTeX standar ($...$) agar sistem merender simbol matematika secara rapi.
 {$sparseRule}
 INSTRUCTIONS;
@@ -230,7 +238,8 @@ INSTRUCTIONS;
         $rawResponse = $this->languageModel->respond($messages, $instructions, [
             'temperature' => 0.15,
             'max_output_tokens' => 5200,
-            'timeout' => 120,
+            'timeout' => 22,
+            'json_mode' => true,
         ]);
 
         $parsed = $this->decodeJsonObject($rawResponse);
@@ -458,7 +467,7 @@ INSTRUCTIONS;
                 $raw = $this->languageModel->respond($messages, $instructions, [
                     'temperature' => 0.2,
                     'max_output_tokens' => 2800,
-                    'timeout' => 60,
+                    'timeout' => 22,
                 ]);
 
                 $data = $this->decodeJsonArray($raw);
@@ -572,7 +581,8 @@ INSTRUCTIONS;
                 ], $instructions, [
                     'temperature' => 0.15,
                     'max_output_tokens' => 900,
-                    'timeout' => 30,
+                    'timeout' => 18,
+                    'json_mode' => true,
                 ]);
 
                 $parsed = $this->decodeJsonObject($raw);
@@ -842,6 +852,123 @@ INSTRUCTIONS;
     }
 
     /**
+     * Meregenerasi tepat satu butir soal kuis pilihan ganda spesifik menggunakan AI (atau heuristik),
+     * memastikan soal baru relevan dan tidak duplikat dengan soal-soal lainnya.
+     *
+     * @return array{question: string, options: array<int, array{key: string, text: string}>, correct_answer: string, explanation: string}
+     */
+    public function regenerateSingleQuizQuestion(Document $document, \App\Models\DocumentQuizQuestion $question): array
+    {
+        $allOtherQuestions = $document->quizQuestions()
+            ->where('id', '!=', $question->id)
+            ->pluck('question')
+            ->all();
+
+        $title = $document->title;
+        $category = (string) $document->category;
+        $body = (string) $document->body;
+
+        if ($this->languageModel->isConfigured()) {
+            try {
+                $sampleText = $this->buildFullCoverageContext($body, 6000);
+                $existingList = implode("\n- ", array_slice($allOtherQuestions, 0, 10));
+
+                $instructions = <<<INSTRUCTIONS
+Kamu adalah Asesor Kuis SocratesRead AI. Tugasmu adalah menyusun TEPAT 1 butir soal kuis pilihan ganda (4 opsi: A, B, C, D) yang BARU, berfokus pada KONSEP INTI & PEMAHAMAN/PENERAPAN MATERI, dan TIDAK DUPLIKAT dengan soal-soal yang sudah ada.
+DILARANG membuat soal yang terlalu rinci ke redaksi kalimat atau menanyakan kutipan literal/nomor paragraf. Fokuslah pada pengertian utama, fungsi, sebab-akibat, perbandingan konsep, atau contoh penerapan nyata.
+Soal yang sudah ada untuk materi ini:
+- {$existingList}
+
+Format output WAJIB HANYA berupa JSON valid tanpa teks lain:
+{
+  "question": "Pertanyaan baru yang berbobot analitis/aplikatif?",
+  "options": [
+    {"key": "A", "text": "Pilihan A"},
+    {"key": "B", "text": "Pilihan B"},
+    {"key": "C", "text": "Pilihan C"},
+    {"key": "D", "text": "Pilihan D"}
+  ],
+  "correct_answer": "A",
+  "explanation": "Penjelasan mengapa jawaban tersebut benar berdasarkan materi."
+}
+INSTRUCTIONS;
+
+                $messages = [
+                    [
+                        'role' => 'user',
+                        'content' => "Judul Materi: {$title}\nMata Pelajaran: {$category}\n\nTeks Materi:\n{$sampleText}",
+                    ],
+                ];
+
+                $raw = $this->languageModel->respond($messages, $instructions, [
+                    'temperature' => 0.4,
+                    'max_output_tokens' => 1200,
+                    'json_mode' => true,
+                    'timeout' => 20,
+                ]);
+
+                $parsed = $this->decodeJsonObject($raw);
+                if (is_array($parsed) && ! empty($parsed['question']) && ! empty($parsed['options']) && is_array($parsed['options'])) {
+                    $cleanedOptions = [];
+                    foreach ($parsed['options'] as $opt) {
+                        $cleanedOptions[] = [
+                            'key' => (string) ($opt['key'] ?? 'A'),
+                            'text' => $this->formatter->restoreMissingSpaces((string) ($opt['text'] ?? '')),
+                        ];
+                    }
+
+                    $updatedData = [
+                        'question' => $this->formatter->restoreMissingSpaces((string) $parsed['question']),
+                        'options' => $cleanedOptions,
+                        'correct_answer' => strtoupper(trim((string) ($parsed['correct_answer'] ?? 'A'))),
+                        'explanation' => $this->formatter->restoreMissingSpaces((string) ($parsed['explanation'] ?? 'Pembahasan berdasarkan fakta materi.')),
+                    ];
+
+                    $question->update($updatedData);
+                    return $updatedData;
+                }
+            } catch (Throwable $e) {
+                Log::warning('regenerateSingleQuizQuestion: AI gagal, beralih ke cadangan heuristik.', [
+                    'error' => $e->getMessage(),
+                ]);
+            }
+        }
+
+        // Heuristic fallback
+        $heuristics = $this->generateHeuristicQuizQuestions($body, $title, $category, 15);
+        $usedKeys = array_map(fn ($q) => mb_strtolower(trim($q)), $allOtherQuestions);
+        $candidate = null;
+        foreach ($heuristics as $h) {
+            $hKey = mb_strtolower(trim($h['question']));
+            if (! in_array($hKey, $usedKeys, true) && $hKey !== mb_strtolower(trim($question->question))) {
+                $candidate = $h;
+                break;
+            }
+        }
+        $candidate ??= $heuristics[0] ?? [
+            'question' => "Analisis implikasi konsep utama pada materi \"{$title}\"!",
+            'options' => [
+                ['key' => 'A', 'text' => 'Meningkatkan pemahaman struktur konsep secara terpadu'],
+                ['key' => 'B', 'text' => 'Mengabaikan keterkaitan antar-komponen utama materi'],
+                ['key' => 'C', 'text' => 'Membatasi penerapan hanya pada lingkup teori semata'],
+                ['key' => 'D', 'text' => 'Menghilangkan fungsi evaluasi terhadap konsep materi'],
+            ],
+            'correct_answer' => 'A',
+            'explanation' => 'Pembahasan: Berdasarkan prinsip materi, integrasi konsep memperkuat pemahaman menyeluruh.',
+        ];
+
+        $updatedData = [
+            'question' => $candidate['question'],
+            'options' => $candidate['options'],
+            'correct_answer' => $candidate['correct_answer'],
+            'explanation' => $candidate['explanation'],
+        ];
+
+        $question->update($updatedData);
+        return $updatedData;
+    }
+
+    /**
      * Menghasilkan soal kuis pilihan ganda yang cerdas, otomatis mencoba AI terlebih dahulu.
      *
      * @return array<int, array{sequence: int, question: string, options: array<int, array{key: string, text: string}>, correct_answer: string, explanation: string}>
@@ -875,37 +1002,35 @@ INSTRUCTIONS;
      *
      * @return array<int, array{sequence: int, question: string, options: array<int, array{key: string, text: string}>, correct_answer: string, explanation: string}>|null
      */
-    public function generateQuizQuestionsWithAi(string $body, string $title, ?string $category = null, int $count = 10, int $timeout = 60): ?array
+    public function generateQuizQuestionsWithAi(string $body, string $title, ?string $category = null, int $count = 10, int $timeout = 22): ?array
     {
         $cleaned = $this->cleanText($body);
         $sampleText = $this->buildFullCoverageContext($cleaned, 18000);
 
         $instructions = <<<INSTRUCTIONS
 Kamu adalah Kurator Literasi & Perancang Soal Taksonomi Bloom (C1–C5) SocratesRead AI.
-Baca KESELURUHAN isi materi dari paragraf awal hingga akhir lalu buat {$count} Soal Pilihan Ganda berjenjang Taksonomi Bloom C1 sampai C5 dalam format JSON array:
+Baca KESELURUHAN isi materi secara utuh lalu buat {$count} Soal Pilihan Ganda yang berfokus pada substansi & konsep materi pelajaran dalam format JSON array:
 [
   {
-    "bloom": "C4",
-    "q": "Pertanyaan memakai kata kerja Bloom C1-C5 yang TIDAK menyalin paragraf utuh?",
-    "a": "Pilihan A (ringkas & masuk akal)",
-    "b": "Pilihan B (ringkas & masuk akal)",
-    "c": "Pilihan C (ringkas & masuk akal)",
-    "d": "Pilihan D (ringkas & masuk akal)",
+    "bloom": "C2",
+    "q": "Pertanyaan tentang konsep dasar/inti materi atau pemahaman & penerapan konsep (tanpa menyalin kalimat mentah atau merujuk nomor paragraf)?",
+    "a": "Pilihan A (ringkas, konseptual & masuk akal)",
+    "b": "Pilihan B (ringkas, konseptual & masuk akal)",
+    "c": "Pilihan C (ringkas, konseptual & masuk akal)",
+    "d": "Pilihan D (ringkas, konseptual & masuk akal)",
     "k": "A",
-    "e": "Penjelasan lengkap MENGAPA pilihan tersebut benar berdasarkan paragraf sumber yang menjawab pertanyaan."
+    "e": "Penjelasan ringkas dan jelas MENGAPA pilihan tersebut benar berdasarkan konsep utama materi."
   }
 ]
 ATURAN WAJIB:
-1. Wajib {$count} butir soal tersebar merata dari seluruh paragraf materi dan mencakup tingkat Bloom C1 sampai C5:
-   - C1 Mengingat (identifikasi fakta/dasar hukum/konsep tepat),
-   - C2 Memahami (jelaskan makna, fungsi, atau perbedaan inti),
-   - C3 Menerapkan (pilih penerapan tepat pada situasi nyata),
-   - C4 Menganalisis (analisis sebab-akibat, komponen, atau perbandingan),
-   - C5 Mengevaluasi (minimal 2 soal: evaluasi ketepatan keputusan, kritisi kekeliruan, atau nilai dampak).
-2. DILARANG menyalin paragraf utuh ke dalam soal maupun menaruh kalimat utuh panjang mentah sebagai opsi pilihan.
-3. Field "e" (Pembahasan) HARUS menjelaskan alasan kunci jawaban benar berdasarkan paragraf yang benar-benar menjawab soal tersebut (BUKAN daftar tujuan pembelajaran, daftar pustaka, atau kutipan asal).
-4. Keempat opsi (a, b, c, d) wajib unik, setipe (misal semua berupa pasal, semua berupa konsep/tindakan), serta seluruh pengecohnya masuk akal sesuai topik bacaan.
-5. Keluarkan HANYA JSON array tanpa teks lain.
+1. FOKUS SUBSTANSI & KONSEP MATERI:
+   - Seimbangkan secara proporsional antara **konsep dasar & inti materi** (C1–C3: pengertian utama, fungsi/peran, tujuan, ciri khas, atau contoh langsung) dan **pemahaman & penerapan konsep** (C3–C5: hubungan sebab-akibat, perbandingan konsep, analisis kasus nyata/hitungan sederhana, serta evaluasi keputusan).
+   - DILARANG KERAS membuat soal yang terlalu rinci ke susunan kalimat bacaan (misalnya mencocokkan potongan kutipan kalimat, menanyakan redaksi teks literal, atau menyebut "paragraf ke-N").
+2. Wajib {$count} butir soal tersebar merata ke seluruh subtopik materi.
+3. DILARANG menyalin kalimat/paragraf utuh ke dalam soal maupun menaruh potongan kalimat panjang mentah sebagai opsi pilihan.
+4. Field "e" (Pembahasan) HARUS menjelaskan alasan konsep jawaban benar secara jernih dan ringkas (BUKAN daftar tujuan pembelajaran, daftar pustaka, atau kutipan asal).
+5. Keempat opsi (a, b, c, d) wajib unik, setipe (misal semua berupa konsep, langkah, atau nilai), serta seluruh pengecohnya masuk akal sesuai topik bacaan.
+6. Keluarkan HANYA JSON array tanpa teks lain.
 INSTRUCTIONS;
 
         $messages = [
@@ -1788,7 +1913,7 @@ INSTRUCTIONS;
                 $q1Subject = $subj;
                 $q1Role = 'concept_summary';
                 $q1Prompt = $isSocratic
-                    ? "Mengapa gagasan mengenai \"{$subj}\" pada awal materi menjadi poin penting untuk diperhatikan?"
+                    ? "Mengapa gagasan mengenai \"{$subj}\" menjadi landasan penting dalam materi {$cleanTopic}?"
                     : $pickVariation($title . '|q1t|' . $subj, [
                         "Mengapa gagasan mengenai \"{$subj}\" menjadi poin kritis sejak awal materi, dan dampak apa yang dituju olehnya?",
                         "Analisis mengapa pembahasan tentang \"{$subj}\" krusial dipahami sebelum melangkah ke bagian materi berikutnya!",
@@ -1796,7 +1921,7 @@ INSTRUCTIONS;
             } else {
                 $cleanTopic = $this->resolveDocumentTopic($body, $title, $q1Subject);
                 $q1Prompt = $isSocratic
-                    ? "Menurut penalaran Anda, mengapa gagasan pokok pada pembukaan materi {$cleanTopic} krusial untuk dipahami?"
+                    ? "Menurut penalaran Anda, mengapa konsep pokok dalam materi {$cleanTopic} penting untuk dipahami secara utuh?"
                     : $pickVariation($title . '|q1g', [
                         "Analisis prinsip mendasar yang diuraikan pada pembahasan awal materi {$cleanTopic}, dan mengapa pemahaman konsep tersebut krusial sebelum menerapkannya!",
                         "Mengapa kaidah pokok yang dipaparkan dalam materi {$cleanTopic} harus dipahami secara menyeluruh dan tidak boleh diterapkan secara parsial?",
@@ -1804,8 +1929,8 @@ INSTRUCTIONS;
             }
             $q1Answer = $this->paraphraseAnswerFromSource($q1Ref, $q1Role, $title, $q1Prompt, $q1Subject);
             $q1Context = $isSocratic
-                ? "Uji pemahamanmu dengan menjelaskan alasan logis serta bukti konsep dari paragraf pembuka."
-                : "Fokuskan jawaban pada definisi, fungsi dasar, atau ide pokok yang langsung menjelaskan konsep awal materi.";
+                ? "Uji pemahamanmu dengan menjelaskan alasan logis serta konsep inti materi."
+                : "Fokuskan jawaban pada definisi, fungsi dasar, atau ide pokok yang langsung menjelaskan konsep inti materi.";
         } else {
             $resolvedDocTopic = $this->resolveDocumentTopic($body, $title);
             $q1Prompt = $isSocratic
@@ -2093,7 +2218,7 @@ INSTRUCTIONS;
                 $q5Role = 'application';
             } else {
                 $q5Prompt = $isSocratic
-                    ? "Evaluasi simpulan dan penerapan praktis paling relevan dari akhir materi {$topicLabel} untuk konteks nyata!"
+                    ? "Evaluasi simpulan dan penerapan praktis paling relevan dari materi {$topicLabel} untuk konteks nyata!"
                     : $pickVariation($title . '|q5c', [
                         "Evaluasi dampak jangka panjang yang muncul apabila simpulan utama dari {$topicLabel} diterapkan atau justru diabaikan di lingkungan nyata!",
                         "Evaluasi implikasi kritis dari bagian akhir {$topicLabel} terhadap pengambilan keputusan dan pemecahan masalah di keseharian!",
@@ -2103,8 +2228,8 @@ INSTRUCTIONS;
             $q5Ref = rtrim($s5, '.') . '.';
             $q5Answer = $this->paraphraseAnswerFromSource($q5Ref, $q5Role, $title, $q5Prompt);
             $q5Context = $isSocratic
-                ? "Sertakan alasan reflektif atau solusi praktis yang berpijak pada fakta akhir bacaan."
-                : "Berikan penjelasan solusi konkret atau contoh penerapan yang selaras dengan fakta pada akhir materi.";
+                ? "Sertakan alasan reflektif atau solusi praktis yang berpijak pada substansi materi."
+                : "Berikan penjelasan solusi konkret atau contoh penerapan yang selaras dengan substansi materi.";
         } else {
             $q5Prompt = $isSocratic
                 ? "Evaluasi manfaat utama materi {$topicLabel} apabila diterapkan pada situasi nyata!"
@@ -4360,7 +4485,7 @@ INSTRUCTIONS;
                     'question' => $qPrompt,
                     'correct' => $conciseOption,
                     'distractors' => $otherPool,
-                    'explanation' => "Pembahasan: Fakta pada materi menegaskan bahwa: \"{$sentence}\"",
+                    'explanation' => "Pembahasan: Inti konsep pada materi menjelaskan bahwa {$conciseOption}.",
                 ];
             }
             $fallbackAttempt++;
@@ -4723,6 +4848,14 @@ INSTRUCTIONS;
             if (preg_match('/^(?:Bab\s+[IVXLCDM\d]+|Bagian\s+(?:Awal|Isi|Akhir)|Daftar\s+Pustaka|Lampiran|Struktur\s+Umum)\b/iu', $clean)) {
                 return;
             }
+            // TOLAK gelar akademik & kredensial nama dosen/guru (S.Pd, M.Hum, Dr., Ph.D, Prof, M.Si, dsb.)
+            if (preg_match('/\b(?:S\.Pd|M\.Pd|M\.Hum|S\.Hum|Dr\.|Drs\.|Dra\.|Ph\.?D|M\.Si|S\.Si|Prof\.|S\.T\.|M\.T\.|M\.Kom|S\.Kom|S\.Sos|M\.Sos|S\.E\.|M\.M\.|M\.Sc|B\.Sc|M\.A\.|B\.A\.|S\.Ked|Sp\.[A-Za-z]+|NIP|NUPTK)\b/iu', $clean)) {
+                return;
+            }
+            // TOLAK metadata dokumen, lembar pengesahan, kata pengantar, penerbit, nomor halaman, atau nama jabatan
+            if (preg_match('/\b(?:Kata\s+Pengantar|Daftar\s+(?:Pustaka|Isi|Tabel|Gambar)|Lembar\s+Pengesahan|Halaman\s+\d+|Penerbit|Percetakan|Cetakan\s+ke|ISBN|Hak\s+Cipta|Slide\s+\d+|Penulis|Penyusun|Dosen|Pengampu|Guru\s+Pamong|Narasumber)\b/iu', $clean)) {
+                return;
+            }
             // TOLAK kata yang menempel tanpa spasi (panjang >= 14 huruf tanpa tanda hubung dan memuat sub-kata umum)
             if (preg_match('/^[a-zA-Z]{14,}$/u', $clean) && preg_match('/(?:dan|atau|serta|pada|untuk|dalam|yang|dari|dengan|kesimpulan|saran|bagian|penutup)/iu', $clean)) {
                 return;
@@ -4836,6 +4969,12 @@ INSTRUCTIONS;
                 return true;
             }
             if (preg_match('/\b(?:politeknik|universitas|fakultas|jurusan|program studi|prodi|dosen|pengampu|nip|sks|semester|ta ganjil|ta genap|pertemuan ke-|alokasi waktu|mif-\d+|logbook|paraf dosen|pbl fase|fathushahib)\b/iu', $t)) {
+                return true;
+            }
+            if (preg_match('/\b(?:s\.pd|m\.pd|m\.hum|s\.hum|dr\.|drs\.|dra\.|ph\.?d|m\.si|s\.si|prof\.|s\.t\.|m\.t\.|m\.kom|s\.kom|s\.sos|m\.sos|s\.e\.|m\.m\.|m\.sc|b\.sc|m\.a\.|b\.a\.|s\.ked|sp\.[a-z]+|nuptk)\b/iu', $t)) {
+                return true;
+            }
+            if (preg_match('/\b(?:kata\s+pengantar|daftar\s+(?:pustaka|isi|tabel|gambar)|lembar\s+pengesahan|halaman\s+\d+|penerbit|percetakan|cetakan\s+ke|isbn|hak\s+cipta|slide\s+\d+|penulis|penyusun|guru\s+pamong|narasumber)\b/iu', $t)) {
                 return true;
             }
             if (preg_match('/\b(?:yang|dan|atau|dari|untuk|pada|dengan|dalam|oleh|sebagai|adalah|merupakan|yaitu|yakni|bahwa)$/iu', $t)) {
@@ -4958,7 +5097,7 @@ INSTRUCTIONS;
                     'question' => $qPrompt,
                     'correct' => $detail,
                     'distractors' => $condensedOptionPool,
-                    'explanation' => "Pembahasan: Hubungan kausal/mekanisme dalam materi menjelaskan bahwa: \"{$sentence}\"",
+                    'explanation' => "Pembahasan: {$detail} merupakan faktor kunci yang memengaruhi {$subjectPart} dalam materi.",
                 ];
             }
         }
@@ -5022,7 +5161,7 @@ INSTRUCTIONS;
                     'question' => $qEvaluasi,
                     'correct' => $condensedCoreOption,
                     'distractors' => $otherOptionPool,
-                    'explanation' => "Pembahasan: Evaluasi yang paling tepat mengenai gagasan \"{$cleanTopic}\" berdasar pada prinsip bacaan: \"{$sentence}\". Opsi lain tidak selaras dengan prinsip dasar tersebut.",
+                    'explanation' => "Pembahasan: Simpulan yang paling sesuai dengan konsep \"{$cleanTopic}\" adalah {$condensedCoreOption}.",
                 ];
             }
         }
@@ -5618,6 +5757,16 @@ INSTRUCTIONS;
 
         // Tolak potongan kalimat/daftar pustaka/perintah kode/ujung kalimat menggantung
         if (preg_match('/(?:[&,:;]$|\b(?:dan|atau|yang|sehingga|karena|adalah|merupakan|dengan|pada|dalam|ke|dari|untuk)$|\(\d{4}\)|Balai\s+Pustaka|Raja\s+Grafindo|ctrl\s*\+\s*x|#mkdir)/iu', $c)) {
+            return false;
+        }
+
+        // Tolak gelar akademik & nama pendidik (S.Pd, M.Hum, Dr., Ph.D, Prof, M.Si, dsb.)
+        if (preg_match('/\b(?:S\.Pd|M\.Pd|M\.Hum|S\.Hum|Dr\.|Drs\.|Dra\.|Ph\.?D|M\.Si|S\.Si|Prof\.|S\.T\.|M\.T\.|M\.Kom|S\.Kom|S\.Sos|M\.Sos|S\.E\.|M\.M\.|M\.Sc|B\.Sc|M\.A\.|B\.A\.|S\.Ked|Sp\.[A-Za-z]+|NIP|NUPTK)\b/iu', $c)) {
+            return false;
+        }
+
+        // Tolak metadata dokumen, lembar pengesahan, kata pengantar, daftar pustaka, nomor halaman, atau nama jabatan/penerbit
+        if (preg_match('/\b(?:Kata\s+Pengantar|Daftar\s+(?:Pustaka|Isi|Tabel|Gambar)|Lembar\s+Pengesahan|Halaman\s+\d+|Penerbit|Percetakan|Cetakan\s+ke|ISBN|Hak\s+Cipta|Slide\s+\d+|Penulis|Penyusun|Dosen|Pengampu|Guru\s+Pamong|Narasumber)\b/iu', $c)) {
             return false;
         }
 

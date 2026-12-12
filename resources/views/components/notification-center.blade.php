@@ -1,7 +1,9 @@
 @php
     $account = auth()->user();
     $notificationItems = $account ? $account->notifications()->latest()->limit(8)->get() : collect();
-    $unreadNotificationCount = $account ? $account->unreadNotifications()->count() : 0;
+    $unreadNotificationCount = ($account && $notificationItems->isNotEmpty())
+        ? $account->unreadNotifications()->count()
+        : 0;
 @endphp
 
 <details class="notification-center">

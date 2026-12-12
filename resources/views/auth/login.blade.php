@@ -18,43 +18,6 @@
             background: #172033;
         }
 
-        .sr-login-page .sr-form-panel > div {
-            width: 100%;
-            max-width: 420px;
-        }
-
-        .sr-login-page .sr-hero-image {
-            filter: grayscale(35%) contrast(102%) brightness(0.58);
-        }
-
-        .sr-login-page .sr-hero-overlay {
-            background: linear-gradient(180deg, rgba(15, 23, 42, .48), rgba(15, 23, 42, .46) 48%, rgba(15, 23, 42, .82));
-        }
-
-        .sr-login-page .sr-hero-content {
-            justify-content: center;
-        }
-
-        .sr-login-page .sr-hero-title {
-            max-width: 620px;
-            font-size: clamp(2rem, 3.1vw, 3.25rem);
-            line-height: 1.12;
-            letter-spacing: -.045em;
-            margin-bottom: 16px;
-        }
-
-        .sr-login-page .sr-hero-title span {
-            background: none;
-            color: #bfdbfe;
-            -webkit-text-fill-color: #bfdbfe;
-        }
-
-        .sr-login-page .sr-hero-desc {
-            max-width: 440px;
-            font-size: 1rem;
-            line-height: 1.75;
-        }
-
         .sr-login-page .sr-input-field {
             display: block;
             width: 100%;
@@ -166,23 +129,6 @@
             -webkit-text-fill-color: #0f172a;
             -webkit-box-shadow: 0 0 0 1000px #fff inset;
             caret-color: #0f172a;
-        }
-
-        .sr-login-page .sr-btn-primary {
-            border-radius: 10px;
-            background: #2457c5;
-            box-shadow: none;
-        }
-
-        .sr-login-page .sr-btn-primary:hover {
-            background: #1e4daF;
-            box-shadow: 0 5px 14px rgba(30, 77, 175, .18);
-            transform: none;
-        }
-
-        .sr-login-page .sr-btn-primary:active {
-            background: #193f91;
-            box-shadow: none;
         }
 
         @media (prefers-reduced-motion: reduce) {
@@ -340,6 +286,52 @@
                     </button>
                 </form>
 
+                @if (config('auth.demo_instant_login'))
+                    <div class="mt-6">
+                        <div class="relative flex items-center py-2">
+                            <div class="grow border-t border-slate-200"></div>
+                            <span class="mx-3 shrink-0 text-xs font-medium text-slate-400">atau masuk instan (mode demo)</span>
+                            <div class="grow border-t border-slate-200"></div>
+                        </div>
+
+                        <div class="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                            <form method="POST" action="{{ route('login.demo') }}" data-demo-login-form>
+                                @csrf
+                                <input type="hidden" name="role" value="student">
+                                <button
+                                    type="submit"
+                                    class="group flex w-full items-center gap-2.5 rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 text-left transition-all hover:border-blue-300 hover:bg-blue-50/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/30 active:scale-[0.99] active:bg-blue-50"
+                                >
+                                    <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white text-blue-600 ring-1 ring-slate-200/80 transition-colors group-hover:ring-blue-200">
+                                        <span class="sr-field-icon text-[18px]" aria-hidden="true">school</span>
+                                    </span>
+                                    <span class="min-w-0">
+                                        <span class="block truncate text-xs font-semibold text-slate-800 group-hover:text-blue-700" data-demo-label>Siswa Demo</span>
+                                        <span class="block truncate text-[11px] text-slate-500">Aulia Pratama</span>
+                                    </span>
+                                </button>
+                            </form>
+
+                            <form method="POST" action="{{ route('login.demo') }}" data-demo-login-form>
+                                @csrf
+                                <input type="hidden" name="role" value="teacher">
+                                <button
+                                    type="submit"
+                                    class="group flex w-full items-center gap-2.5 rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 text-left transition-all hover:border-blue-300 hover:bg-blue-50/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/30 active:scale-[0.99] active:bg-blue-50"
+                                >
+                                    <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white text-blue-600 ring-1 ring-slate-200/80 transition-colors group-hover:ring-blue-200">
+                                        <span class="sr-field-icon text-[18px]" aria-hidden="true">badge</span>
+                                    </span>
+                                    <span class="min-w-0">
+                                        <span class="block truncate text-xs font-semibold text-slate-800 group-hover:text-blue-700" data-demo-label>Guru Demo</span>
+                                        <span class="block truncate text-[11px] text-slate-500">Budi Raharjo, M.Pd.</span>
+                                    </span>
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+                @endif
+
                 <!-- Footer -->
                 <div class="mt-8 border-t border-slate-100 pt-6 text-center">
                     <p class="text-xs text-slate-500">
@@ -367,6 +359,46 @@
                 const closedIcon = toggle.querySelector('.eye-closed');
                 if (openIcon) openIcon.classList.toggle('hidden', shown);
                 if (closedIcon) closedIcon.classList.toggle('hidden', !shown);
+            });
+
+            const forms = Array.from(document.querySelectorAll('#loginForm, [data-demo-login-form]'));
+            let isSubmitting = false;
+
+            const lockForms = (activeForm) => {
+                forms.forEach((form) => {
+                    const submitBtn = form.querySelector('button[type="submit"]');
+                    if (!submitBtn) return;
+                    submitBtn.disabled = true;
+                    submitBtn.setAttribute('aria-busy', 'true');
+                    submitBtn.classList.add('opacity-60', 'pointer-events-none');
+
+                    if (form === activeForm) {
+                        const demoLabel = submitBtn.querySelector('[data-demo-label]');
+                        if (demoLabel) {
+                            demoLabel.textContent = 'Memproses...';
+                        } else {
+                            submitBtn.textContent = 'Memproses...';
+                        }
+                    }
+                });
+            };
+
+            forms.forEach((form) => {
+                form.addEventListener('submit', (e) => {
+                    if (isSubmitting) {
+                        e.preventDefault();
+                        return;
+                    }
+                    if (!form.checkValidity()) return;
+                    isSubmitting = true;
+                    lockForms(form);
+                });
+            });
+
+            window.addEventListener('pageshow', (event) => {
+                if (event.persisted) {
+                    window.location.reload();
+                }
             });
         })();
     </script>

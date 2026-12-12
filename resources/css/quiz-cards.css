@@ -1,6 +1,6 @@
 /* Challenge Socrates cards only: keep page chrome, filters, and layout untouched. */
 .quizzes-page .quizzes-grid {
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 400px), 400px)) !important;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)) !important;
     justify-content: start;
     gap: 14px !important;
 }

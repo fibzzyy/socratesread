@@ -40,10 +40,9 @@ if (isset($_ENV['VERCEL']) || getenv('VERCEL')) {
             }
         }
 
-        if (!isset($_ENV['DB_DATABASE']) && !getenv('DB_DATABASE')) {
-            $_ENV['DB_DATABASE'] = $tmpDb;
-            putenv("DB_DATABASE={$tmpDb}");
-        }
+        $_ENV['DB_DATABASE'] = $tmpDb;
+        $_SERVER['DB_DATABASE'] = $tmpDb;
+        putenv("DB_DATABASE={$tmpDb}");
     }
 }
 

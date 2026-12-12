@@ -19,7 +19,7 @@
     /* Split Container: Left Hero Visual (55%) + Right Form (45%) */
     .sr-auth-layout {
         position: relative;
-        width: 100vw;
+        width: 100%;
         min-height: 100vh;
         background: #ffffff;
         display: flex;
@@ -164,9 +164,12 @@
         min-height: 100vh;
         display: flex;
         flex-direction: column;
-        justify-content: center;
         background: #ffffff;
         padding: 40px 24px;
+    }
+
+    .sr-form-panel > * {
+        margin-block: auto;
     }
 
     @media (min-width: 640px) {
@@ -259,10 +262,11 @@
         @media (min-width: 1024px) {
             .sr-auth-wave .sr-hero-panel {
                 z-index: 1;
+                padding: 56px 136px 56px 56px;
             }
 
             .sr-auth-wave .sr-form-panel {
-                z-index: 1;
+                z-index: 10;
                 border-left: 0;
             }
 
@@ -271,8 +275,8 @@
                 position: absolute;
                 z-index: 5;
                 top: 0;
-                left: calc(54% - 175px);
-                width: 250px;
+                left: calc(54% - 140px);
+                width: 200px;
                 height: 100%;
                 background: #fff;
                 pointer-events: none;
@@ -346,6 +350,12 @@
             max-width: 440px;
             font-size: 1rem;
             line-height: 1.75;
+        }
+    }
+
+    @media (min-width: 1280px) {
+        .sr-auth-wave .sr-hero-panel {
+            padding: 56px 150px 56px 64px;
         }
     }
 

@@ -70,8 +70,8 @@
     <section class="classroom-grid" aria-label="Daftar kelas">
         @forelse ($classrooms as $classroom)
             <article class="panel classroom-card">
-                <div class="classroom-card-heading flex items-start justify-between gap-4">
-                    <div>
+                <div class="classroom-card-heading flex items-start justify-between gap-3">
+                    <div class="min-w-0">
                         <div class="classroom-card-labels">
                             <span class="classroom-grade-label">{{ $classroom->targetGradeLabel() }}</span>
                             @if ($classroom->is_active)
@@ -80,38 +80,50 @@
                                 <span class="classroom-status-label">Diarsipkan</span>
                             @endif
                         </div>
-                        <h2 class="mt-1 text-lg font-bold text-slate-900">{{ $classroom->name }}</h2>
+                        <h2 class="mt-2 text-lg font-bold text-slate-900 tracking-tight">{{ $classroom->name }}</h2>
                     </div>
-                    <span class="text-sm font-semibold text-slate-500">{{ $classroom->students_count }} siswa</span>
+                    <span class="classroom-student-pill flex items-center gap-1 shrink-0">
+                        <x-icon name="users" class="w-3.5 h-3.5" />
+                        <span>{{ $classroom->students_count }} siswa</span>
+                    </span>
                 </div>
-                <div class="classroom-reader-count flex items-center justify-between border-y border-slate-100 py-3 text-sm"><span class="text-slate-600">Pembaca materi Anda</span><strong class="text-slate-900">{{ $classroom->active_readers_count }}</strong></div>
+
+                <div class="classroom-reader-count flex items-center justify-between py-2.5 px-3.5 rounded-xl border border-slate-100 bg-slate-50/70 text-xs">
+                    <span class="text-slate-600 flex items-center gap-1.5">
+                        <x-icon name="book-open-check" class="w-4 h-4 text-blue-600" />
+                        <span>Pembaca materi Anda</span>
+                    </span>
+                    <strong class="text-slate-900 font-bold text-sm">{{ $classroom->active_readers_count }} siswa</strong>
+                </div>
+
                 <div class="classroom-join-code">
-                    <p class="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">Kode gabung</p>
-                    <div class="flex flex-wrap sm:flex-nowrap items-center justify-between gap-2.5 rounded-xl border border-blue-100 bg-blue-50/40 px-3.5 py-3">
-                        <strong class="min-w-0 truncate font-mono text-lg font-bold tracking-[.18em] {{ $classroom->is_active ? 'text-slate-900' : 'text-slate-400 line-through' }}">{{ $classroom->join_code }}</strong>
+                    <p class="mb-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500">Kode gabung</p>
+                    <div class="flex flex-wrap sm:flex-nowrap items-center justify-between gap-2.5 rounded-xl border border-blue-100 bg-blue-50/40 px-3.5 py-2.5">
+                        <strong class="min-w-0 truncate font-mono text-base font-bold tracking-[.18em] {{ $classroom->is_active ? 'text-slate-900' : 'text-slate-400 line-through' }}">{{ $classroom->join_code }}</strong>
                         @if ($classroom->is_active)
-                            <button type="button" class="outline-button inline-flex min-h-11 min-w-0 shrink-0 items-center justify-center gap-2 px-3" data-copy-join-link="{{ url('/classrooms?join_code='.$classroom->join_code) }}" aria-label="Salin tautan untuk bergabung ke kelas {{ $classroom->name }}">
-                                <x-icon name="copy" class="size-4 shrink-0" />
-                                <span data-copy-label>Salin tautan</span>
+                            <button type="button" class="outline-button inline-flex min-h-9 min-w-0 shrink-0 items-center justify-center gap-1.5 px-2.5 text-xs font-medium" data-copy-join-code="{{ $classroom->join_code }}" aria-label="Salin kode gabung untuk kelas {{ $classroom->name }}">
+                                <x-icon name="copy" class="size-3.5 shrink-0" />
+                                <span data-copy-label>Salin kode</span>
                             </button>
                         @else
                             <span class="text-xs font-medium text-amber-600">Kelas nonaktif</span>
                         @endif
                     </div>
                 </div>
+
                 @if ($classroom->is_active)
-                    <details class="classroom-qr-details border-t border-slate-100 pt-3">
-                        <summary class="w-fit cursor-pointer text-sm text-slate-600 hover:text-slate-900">Tampilkan QR untuk bergabung</summary>
+                    <details class="classroom-qr-details">
+                        <summary class="w-fit cursor-pointer text-xs font-medium text-slate-600 hover:text-slate-900">Tampilkan QR untuk bergabung</summary>
                         <div class="mt-3 flex flex-wrap items-center gap-3">
-                            <canvas width="224" height="224" class="size-48 rounded border border-slate-200 bg-white p-1" data-class-qr-code data-join-url="{{ route('classrooms.index', ['join_code' => $classroom->join_code, 'scan' => 1], false) }}" aria-label="QR untuk bergabung ke kelas {{ $classroom->name }}"></canvas>
-                            <p class="max-w-[190px] text-sm leading-5 text-slate-500" data-qr-status>Scan dengan kamera ponsel untuk membuka halaman gabung kelas.</p>
+                            <canvas width="224" height="224" class="size-44 rounded-lg border border-slate-200 bg-white p-1" data-class-qr-code data-join-url="{{ route('classrooms.index', ['join_code' => $classroom->join_code, 'scan' => 1], false) }}" aria-label="QR untuk bergabung ke kelas {{ $classroom->name }}"></canvas>
+                            <p class="max-w-[190px] text-xs leading-5 text-slate-500" data-qr-status>Scan dengan kamera ponsel untuk membuka halaman gabung kelas.</p>
                         </div>
-                        <button type="button" class="mt-3 inline-flex min-h-9 items-center rounded-md border border-slate-200 px-3 text-sm font-medium text-slate-700 transition hover:bg-slate-50" data-open-qr-presentation aria-controls="class-qr-presentation-{{ $classroom->id }}" data-join-url="{{ route('classrooms.index', ['join_code' => $classroom->join_code, 'scan' => 1], false) }}" data-class-name="{{ $classroom->name }}" data-grade="{{ $classroom->targetGradeLabel() }}" data-join-code="{{ $classroom->join_code }}">
+                        <button type="button" class="mt-3 inline-flex min-h-8 items-center rounded-md border border-slate-200 px-2.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50" data-open-qr-presentation aria-controls="class-qr-presentation-{{ $classroom->id }}" data-join-url="{{ route('classrooms.index', ['join_code' => $classroom->join_code, 'scan' => 1], false) }}" data-class-name="{{ $classroom->name }}" data-grade="{{ $classroom->targetGradeLabel() }}" data-join-code="{{ $classroom->join_code }}">
                             Besarkan QR
                         </button>
                     </details>
                     <dialog id="class-qr-presentation-{{ $classroom->id }}" class="m-auto h-[96vh] w-[96vw] max-w-none border-0 bg-white p-0 text-slate-900 backdrop:bg-slate-950/80" data-qr-presentation>
-                        <div class="relative flex h-full flex-col items-center justify-center gap-3 px-5 py-8 text-center sm:gap-5">
+                        <div class="relative flex min-h-full flex-col items-center justify-center gap-3 px-5 pb-8 pt-16 text-center sm:gap-5 sm:pt-20">
                             <div class="absolute right-4 top-4 flex items-center gap-2 sm:right-6 sm:top-6">
                                 <button type="button" class="rounded-md border border-slate-200 px-3 py-2 text-sm text-slate-700 hover:bg-slate-50" data-qr-fullscreen>Layar penuh</button>
                                 <button type="button" class="rounded-md border border-slate-200 px-3 py-2 text-sm text-slate-700 hover:bg-slate-50" data-close-qr-presentation>Tutup</button>
@@ -124,40 +136,43 @@
                         </div>
                     </dialog>
                 @endif
-                <div class="classroom-members-action border-t border-slate-100 pt-4">
-                    <a href="{{ route('teacher.classrooms.members', $classroom) }}" class="challenge-button flex min-h-12 w-full min-w-0 justify-center px-4 text-sm" aria-label="Lihat {{ $classroom->students_count }} anggota kelas {{ $classroom->name }}">
-                        <x-icon name="users" class="size-4" />
-                        <span>Anggota kelas</span>
-                    </a>
-                </div>
-                <div class="classroom-archive-action border-t border-slate-100 pt-3 flex items-center justify-between">
-                    @if ($classroom->is_active)
-                        <form method="POST" action="{{ route('teacher.classrooms.toggle-status', $classroom) }}"
-                              data-confirm-title="Arsipkan Kelas?"
-                              data-confirm-subject="{{ $classroom->name }}"
-                              data-confirm-message="Siswa tidak akan bisa bergabung selama kelas diarsipkan, namun seluruh data riwayat belajar tetap tersimpan aman."
-                              data-confirm-ok="Ya, Arsipkan"
-                              data-confirm-variant="warning">
-                            @csrf
-                            <button type="submit" class="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-amber-600 transition cursor-pointer">
-                                <x-icon name="archive" class="w-3.5 h-3.5" />
-                                <span>Arsipkan kelas</span>
-                            </button>
-                        </form>
-                    @else
-                        <form method="POST" action="{{ route('teacher.classrooms.toggle-status', $classroom) }}"
-                              data-confirm-title="Aktifkan Kembali Kelas?"
-                              data-confirm-subject="{{ $classroom->name }}"
-                              data-confirm-message="Siswa akan dapat bergabung kembali ke kelas ini menggunakan kode kelas."
-                              data-confirm-ok="Ya, Aktifkan"
-                              data-confirm-variant="success">
-                            @csrf
-                            <button type="submit" class="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-600 hover:text-emerald-700 transition cursor-pointer">
-                                <x-icon name="rotate-ccw" class="w-3.5 h-3.5" />
-                                <span>Aktifkan kembali</span>
-                            </button>
-                        </form>
-                    @endif
+
+                <div class="classroom-card-footer">
+                    <div class="classroom-members-action">
+                        <a href="{{ route('teacher.classrooms.members', $classroom) }}" class="challenge-button flex min-h-11 w-full min-w-0 items-center justify-center gap-2 px-4 text-sm font-semibold" aria-label="Lihat {{ $classroom->students_count }} anggota kelas {{ $classroom->name }}">
+                            <x-icon name="users" class="size-4" />
+                            <span>Anggota kelas</span>
+                        </a>
+                    </div>
+                    <div class="classroom-archive-action">
+                        @if ($classroom->is_active)
+                            <form method="POST" action="{{ route('teacher.classrooms.toggle-status', $classroom) }}"
+                                  data-confirm-title="Arsipkan Kelas?"
+                                  data-confirm-subject="{{ $classroom->name }}"
+                                  data-confirm-message="Siswa tidak akan bisa bergabung selama kelas diarsipkan, namun seluruh data riwayat belajar tetap tersimpan aman."
+                                  data-confirm-ok="Ya, Arsipkan"
+                                  data-confirm-variant="warning">
+                                @csrf
+                                <button type="submit" class="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-amber-600 transition cursor-pointer">
+                                    <x-icon name="archive" class="w-3.5 h-3.5" />
+                                    <span>Arsipkan kelas</span>
+                                </button>
+                            </form>
+                        @else
+                            <form method="POST" action="{{ route('teacher.classrooms.toggle-status', $classroom) }}"
+                                  data-confirm-title="Aktifkan Kembali Kelas?"
+                                  data-confirm-subject="{{ $classroom->name }}"
+                                  data-confirm-message="Siswa akan dapat bergabung kembali ke kelas ini menggunakan kode kelas."
+                                  data-confirm-ok="Ya, Aktifkan"
+                                  data-confirm-variant="success">
+                                @csrf
+                                <button type="submit" class="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-600 hover:text-emerald-700 transition cursor-pointer">
+                                    <x-icon name="rotate-ccw" class="w-3.5 h-3.5" />
+                                    <span>Aktifkan kembali</span>
+                                </button>
+                            </form>
+                        @endif
+                    </div>
                 </div>
             </article>
         @empty
@@ -205,17 +220,17 @@
 @push('scripts')
 <script>
 (() => {
-    document.querySelectorAll('[data-copy-join-link]').forEach((button) => {
+    document.querySelectorAll('[data-copy-join-code]').forEach((button) => {
         button.addEventListener('click', async () => {
             const label = button.querySelector('[data-copy-label]');
             const originalLabel = label.textContent;
-            const link = button.dataset.copyJoinLink;
+            const code = button.dataset.copyJoinCode;
 
             try {
-                await navigator.clipboard.writeText(link);
+                await navigator.clipboard.writeText(code);
             } catch {
                 const input = document.createElement('textarea');
-                input.value = link;
+                input.value = code;
                 input.setAttribute('readonly', '');
                 input.style.position = 'fixed';
                 input.style.opacity = '0';
@@ -225,7 +240,7 @@
                 input.remove();
             }
 
-            label.textContent = 'Tautan tersalin';
+            label.textContent = 'Kode tersalin';
             button.classList.add('!border-emerald-300', '!text-emerald-700', '!bg-emerald-50');
             window.setTimeout(() => {
                 label.textContent = originalLabel;

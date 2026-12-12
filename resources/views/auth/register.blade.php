@@ -33,9 +33,10 @@
 
         .sr-register-page #registerForm button[id^="toggle"] {
             position: absolute;
-            top: 4px;
-            right: 4px;
+            top: 50%;
+            right: 6px;
             z-index: 2;
+            transform: translateY(-50%);
             display: inline-flex;
             width: 32px;
             height: 32px;
@@ -222,7 +223,7 @@
                                     type="button"
                                     id="togglePasswordBtn"
                                     aria-label="Tampilkan kata sandi"
-                                    class="absolute right-1 top-1 inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:text-slate-700"
+                                    class="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:text-slate-700"
                                 >
                                     <span class="material-symbols-outlined text-[18px] leading-none eye-open" aria-hidden="true">visibility</span>
                                     <span class="material-symbols-outlined text-[18px] leading-none eye-closed hidden" aria-hidden="true">visibility_off</span>
@@ -246,7 +247,7 @@
                                     type="button"
                                     id="toggleConfirmBtn"
                                     aria-label="Tampilkan konfirmasi kata sandi"
-                                    class="absolute right-1 top-1 inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:text-slate-700"
+                                    class="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:text-slate-700"
                                 >
                                     <span class="material-symbols-outlined text-[18px] leading-none eye-open" aria-hidden="true">visibility</span>
                                     <span class="material-symbols-outlined text-[18px] leading-none eye-closed hidden" aria-hidden="true">visibility_off</span>

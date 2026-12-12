@@ -37,31 +37,45 @@ class ProgressController extends Controller
         $activeClassroom = $selectedClassroomId ? $classrooms->firstWhere('id', (int) $selectedClassroomId) : null;
 
         // 3. Ringkasan Breakdown Setiap Kelas untuk ditampilkan di halaman utama
-        $classroomCards = $classrooms->map(function (TeacherClass $classroom) use ($user) {
-            $classDocs = $this->getDocumentsForClassroom($classroom);
+        $teacherIds = $classrooms->pluck('teacher_id')->unique()->values();
+        $docsByTeacher = $teacherIds->isEmpty()
+            ? collect()
+            : Document::query()
+                ->where('is_published', true)
+                ->whereIn('uploaded_by', $teacherIds)
+                ->get(['id', 'uploaded_by', 'category', 'target_grade'])
+                ->groupBy('uploaded_by');
+
+        $allSessions = $user->readingSessions()->get(['document_id', 'status', 'progress_percent', 'updated_at']);
+        $allActivities = $user->learningActivities()->get(['document_id', 'event_type', 'xp_awarded', 'activity_date']);
+        $challengeTypes = ['challenge_completed', 'quiz_timed_quiz', 'quiz_practice', 'teacher_challenge'];
+
+        $classroomCards = $classrooms->map(function (TeacherClass $classroom) use ($docsByTeacher, $allSessions, $allActivities, $challengeTypes) {
+            $classDocs = $this->getDocumentsForClassroom($classroom, $docsByTeacher->get($classroom->teacher_id, collect()));
             $docIds = $classDocs->pluck('id')->all();
             $totalDocs = count($docIds);
 
-            $completedReadings = $user->readingSessions()
-                ->whereIn('document_id', $docIds)
-                ->where(function ($q) {
-                    $q->where('status', 'completed')->orWhere('progress_percent', '>=', 100);
-                })
+            $docLookup = array_flip($docIds);
+            $scopedSessions = $allSessions->filter(fn ($s) => isset($docLookup[$s->document_id]));
+            $scopedActivities = $allActivities->filter(fn ($a) => isset($docLookup[$a->document_id]));
+
+            $completedReadings = $scopedSessions
+                ->filter(fn ($s) => $s->status === 'completed' || (int) $s->progress_percent >= 100)
                 ->pluck('document_id')
                 ->merge(
-                    $user->learningActivities()
+                    $scopedActivities
                         ->where('event_type', 'reading_completed')
-                        ->whereIn('document_id', $docIds)
                         ->pluck('document_id')
                 )
                 ->unique()
                 ->count();
 
-            $completedChallenges = $this->countCompletedChallenges($user, $docIds);
+            $completedChallenges = $scopedActivities
+                ->whereIn('event_type', $challengeTypes)
+                ->unique(fn ($row) => $row->document_id . ':' . $row->event_type)
+                ->count();
 
-            $xpEarned = (int) $user->learningActivities()
-                ->whereIn('document_id', $docIds)
-                ->sum('xp_awarded');
+            $xpEarned = (int) $scopedActivities->sum('xp_awarded');
 
             $progressPercent = $totalDocs > 0 ? (int) round(($completedReadings / $totalDocs) * 100) : 0;
 
@@ -79,7 +93,7 @@ class ProgressController extends Controller
 
         // 4. Hitung metrik: Jika kelas dipilih, hitung khusus kelas itu. Jika tidak, hitung global.
         if ($activeClassroom) {
-            $activeDocs = $this->getDocumentsForClassroom($activeClassroom);
+            $activeDocs = $this->getDocumentsForClassroom($activeClassroom, $docsByTeacher->get($activeClassroom->teacher_id, collect()));
             $filterDocumentIds = $activeDocs->pluck('id')->all();
             $totalDocsInScope = count($filterDocumentIds);
         } else {
@@ -91,37 +105,54 @@ class ProgressController extends Controller
         $weeklyActivity = $gamification->weeklyActivity($user, $filterDocumentIds);
         $recentActivities = $gamification->recentActivities($user, 8, $filterDocumentIds);
 
-        $completedDocIds = $user->readingSessions()
-            ->when($filterDocumentIds !== null, fn ($q) => $q->whereIn('document_id', $filterDocumentIds))
-            ->where(function ($q) {
-                $q->where('status', 'completed')->orWhere('progress_percent', '>=', 100);
-            })
+        $scopeLookup = $filterDocumentIds !== null ? array_flip($filterDocumentIds) : null;
+        $filteredSessions = $scopeLookup !== null
+            ? $allSessions->filter(fn ($s) => isset($scopeLookup[$s->document_id]))
+            : $allSessions;
+        $filteredActivities = $scopeLookup !== null
+            ? $allActivities->filter(fn ($a) => isset($scopeLookup[$a->document_id]))
+            : $allActivities;
+
+        $completedDocIds = $filteredSessions
+            ->filter(fn ($s) => $s->status === 'completed' || (int) $s->progress_percent >= 100)
             ->pluck('document_id')
             ->merge(
-                $user->learningActivities()
+                $filteredActivities
                     ->where('event_type', 'reading_completed')
-                    ->when($filterDocumentIds !== null, fn ($q) => $q->whereIn('document_id', $filterDocumentIds))
                     ->pluck('document_id')
             )
             ->unique();
         $completedReadings = $completedDocIds->count();
 
-        $completedChallenges = $this->countCompletedChallenges($user, $filterDocumentIds);
+        $completedChallenges = ($filterDocumentIds !== null && empty($filterDocumentIds))
+            ? 0
+            : $filteredActivities
+                ->whereIn('event_type', $challengeTypes)
+                ->unique(fn ($row) => $row->document_id . ':' . $row->event_type)
+                ->count();
 
-        $weeklyReadingCount = $user->readingSessions()
-            ->when($filterDocumentIds !== null, fn ($q) => $q->whereIn('document_id', $filterDocumentIds))
-            ->where(function ($q) {
-                $q->where('status', 'completed')->orWhere('progress_percent', '>=', 100);
-            })
-            ->whereBetween('updated_at', [now()->subDays(6)->startOfDay(), now()->endOfDay()])
-            ->distinct('document_id')
-            ->count('document_id');
+        $weekStart = now()->subDays(6)->startOfDay();
+        $weekEnd = now()->endOfDay();
+        $weeklyReadingCount = $filteredSessions
+            ->filter(fn ($s) => ($s->status === 'completed' || (int) $s->progress_percent >= 100)
+                && $s->updated_at !== null
+                && $s->updated_at->between($weekStart, $weekEnd))
+            ->pluck('document_id')
+            ->unique()
+            ->count();
 
         if ($weeklyReadingCount === 0) {
-            $weeklyReadingCount = $user->learningActivities()
+            $weekStartDate = $weekStart->toDateString();
+            $weekEndDate = $weekEnd->toDateString();
+            $weeklyReadingCount = $filteredActivities
                 ->where('event_type', 'reading_completed')
-                ->whereBetween('activity_date', [now()->subDays(6)->toDateString(), now()->toDateString()])
-                ->when($filterDocumentIds !== null, fn ($q) => $q->whereIn('document_id', $filterDocumentIds))
+                ->filter(function ($activity) use ($weekStartDate, $weekEndDate) {
+                    $date = $activity->activity_date instanceof \DateTimeInterface
+                        ? $activity->activity_date->format('Y-m-d')
+                        : (string) $activity->activity_date;
+
+                    return $date >= $weekStartDate && $date <= $weekEndDate;
+                })
                 ->count();
         }
 
@@ -165,9 +196,9 @@ class ProgressController extends Controller
     /**
      * Mengambil seluruh dokumen bacaan yang sesuai untuk kelas tertentu.
      */
-    protected function getDocumentsForClassroom(TeacherClass $classroom): Collection
+    protected function getDocumentsForClassroom(TeacherClass $classroom, ?Collection $preloadedDocs = null): Collection
     {
-        $allDocs = Document::query()
+        $allDocs = $preloadedDocs ?? Document::query()
             ->where('is_published', true)
             ->where('uploaded_by', $classroom->teacher_id)
             ->get();

@@ -20,6 +20,13 @@ class Document extends Model
         'quiz_duration_minutes',
         'quiz_question_count',
         'is_published',
+        'processing_status',
+        'processing_progress',
+        'processing_step',
+        'processing_error',
+        'processing_options',
+        'ai_provider_used',
+        'ai_processing_time_ms',
     ];
 
     public function targetGradeLabel(): string
@@ -69,7 +76,41 @@ class Document extends Model
             'is_published' => 'boolean',
             'quiz_duration_minutes' => 'integer',
             'quiz_question_count' => 'integer',
+            'processing_progress' => 'integer',
+            'processing_options' => 'array',
+            'ai_processing_time_ms' => 'integer',
         ];
+    }
+
+    public function isProcessing(): bool
+    {
+        return in_array($this->processing_status, ['pending', 'processing'], true);
+    }
+
+    public function isCompleted(): bool
+    {
+        return $this->processing_status === 'completed';
+    }
+
+    public function isFailed(): bool
+    {
+        return $this->processing_status === 'failed';
+    }
+
+    public function isAvailableForStudents(): bool
+    {
+        return (bool) $this->is_published
+            && ($this->processing_status === null || $this->processing_status === 'completed');
+    }
+
+    public function scopeAvailableForStudents($query)
+    {
+        return $query
+            ->where('is_published', true)
+            ->where(function ($q) {
+                $q->whereNull('processing_status')
+                    ->orWhere('processing_status', 'completed');
+            });
     }
 
     public function questions(): HasMany
