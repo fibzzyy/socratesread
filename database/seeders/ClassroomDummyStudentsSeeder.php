@@ -25,7 +25,7 @@ class ClassroomDummyStudentsSeeder extends Seeder
     {
         $now = now();
         $today = $now->toDateString();
-        $currentYear = (int) date('Y');
+        $currentYear = User::academicYear();
         $hashedPassword = Hash::make('password123');
 
         // 1. Pastikan Guru Demo Budi Raharjo ada

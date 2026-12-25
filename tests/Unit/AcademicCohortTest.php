@@ -67,4 +67,16 @@ class AcademicCohortTest extends TestCase
         $this->assertTrue($alumni->isAlumni());
         $this->assertFalse($alumni->isActiveStudent());
     }
+
+    public function test_grade_changes_in_july_not_january(): void
+    {
+        $grade10 = User::factory()->create(['role' => 'student', 'entry_grade' => 10, 'enrollment_year' => 2026, 'graduation_year' => 2028]);
+        $grade12 = User::factory()->create(['role' => 'student', 'entry_grade' => 12, 'enrollment_year' => 2026, 'graduation_year' => 2026]);
+
+        foreach (['2026-12-31' => [10, false], '2027-01-01' => [10, false], '2027-06-30' => [10, false], '2027-07-01' => [11, true]] as $date => [$grade, $alumni]) {
+            $this->travelTo($date.' 12:00');
+            $this->assertSame($grade, $grade10->currentGrade(), $date);
+            $this->assertSame($alumni, $grade12->isAlumni(), $date);
+        }
+    }
 }

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Teacher;
 
 use App\Http\Controllers\Controller;
+use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -74,12 +75,10 @@ class ExportController extends Controller
                 'Aktivitas Terakhir',
             ]);
 
-            $currentYear = (int) now()->year;
             $index = 1;
             foreach ($students as $student) {
-                $grade = $student->entry_grade 
-                    ? 'Kelas ' . min(12, $student->entry_grade + max(0, $currentYear - ($student->enrollment_year ?? $currentYear)))
-                    : '-';
+                $gradeNumber = User::gradeFor($student->entry_grade, $student->enrollment_year);
+                $grade = $gradeNumber ? 'Kelas ' . $gradeNumber : '-';
 
                 fputcsv($handle, [
                     $index++,

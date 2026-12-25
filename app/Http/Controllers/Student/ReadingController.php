@@ -447,7 +447,7 @@ class ReadingController extends Controller
         ]);
 
         try {
-            $reply = $model->respond($messages, $instructions);
+            $reply = $model->respond($messages, $instructions, ['reasoning' => ['effort' => 'low']]);
             $limiter->hit($key, 86400);
             $trimmedUserMsg = trim($data['message']);
             $words = preg_split('/\s+/u', mb_strtolower($trimmedUserMsg), -1, PREG_SPLIT_NO_EMPTY) ?: [];

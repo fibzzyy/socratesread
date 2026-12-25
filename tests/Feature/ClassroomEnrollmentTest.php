@@ -113,7 +113,7 @@ class ClassroomEnrollmentTest extends TestCase
 
     public function test_public_registration_can_register_student_and_teacher(): void
     {
-        $currentYear = (int) date('Y');
+        $currentYear = User::academicYear();
 
         $this->post('/register', [
             'name' => 'Siswa Baru',

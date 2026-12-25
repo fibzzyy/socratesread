@@ -13,6 +13,9 @@ use Throwable;
 
 class LlmRubricEvaluator
 {
+    /** Nilai tertinggi untuk jawaban yang menyalin teks bacaan, di jalur LLM maupun cadangan. */
+    private const COPIED_MAX_SCORE = 55;
+
     public function __construct(
         protected LanguageModel $languageModel,
         protected AnswerHighlightService $highlightService
@@ -150,6 +153,10 @@ INSTRUCTIONS;
 
         $score = max(0, min(100, (int) $parsed['score']));
         $level = (string) ($parsed['understanding_level'] ?? $this->determineLevel($score));
+        if (($layer2['is_copied'] ?? false) && $score > self::COPIED_MAX_SCORE) {
+            $score = self::COPIED_MAX_SCORE;
+            $level = $this->determineLevel($score);
+        }
         $textAlignment = (string) ($parsed['text_alignment'] ?? 'supported');
         $missingConcepts = is_array($parsed['missing_concepts'] ?? null) ? $parsed['missing_concepts'] : [];
         $hint = ! empty($parsed['hint']) ? (string) $parsed['hint'] : null;
@@ -261,10 +268,7 @@ INSTRUCTIONS;
             if ($wordCount >= 25 || $hasEvidence) {
                 $base += 3;
             }
-            if ($isCopied) {
-                $base = min(55, $base - 30);
-            }
-            $score = min(100, max(72, $base));
+            $score = $isCopied ? self::COPIED_MAX_SCORE : min(100, max(72, $base));
             $level = $this->determineLevel($score);
             $matchedSpans = $this->highlightService->extractMatchedSpans(
                 $answerText,
@@ -276,7 +280,9 @@ INSTRUCTIONS;
                 ? \Illuminate\Support\Str::limit(trim(preg_replace('/\s+/u', ' ', $matchedSpans[0]) ?? ''), 110, '...')
                 : implode(', ', array_slice($matchedConcepts, 0, 5));
 
-            if ($score >= 85) {
+            if ($isCopied) {
+                $feedback = 'Isi jawaban sesuai materi, tetapi sebagian besar disalin langsung dari bacaan. Tulis ulang dengan kata-katamu sendiri agar pemahamanmu terlihat.';
+            } elseif ($score >= 85) {
                 $feedback = 'Penjelasan Anda sangat baik. Anda berhasil menangkap esensi pembahasan materi'
                     . ($focusHighlight !== '' ? ' ("' . $focusHighlight . '")' : '')
                     . ' melalui parafrase dengan bahasa Anda sendiri secara tepat dan selaras.';
@@ -285,6 +291,13 @@ INSTRUCTIONS;
                     . (! empty($matchedConcepts) ? ' mengenai ' . implode(', ', array_slice($matchedConcepts, 0, 4)) : '')
                     . ', meskipun detail pendukungnya masih dapat diperkuat.';
             }
+        }
+
+        // Tanpa LLM, kecocokan kata kunci tidak membuktikan pemahaman bila jawaban bukan kalimat.
+        if ($score > 40 && $wordCount >= 6 && ! $this->hasSentenceStructure($answerText)) {
+            $score = 40;
+            $level = $this->determineLevel($score);
+            $feedback = 'Jawabanmu masih berupa kumpulan kata kunci. Susun menjadi kalimat utuh yang menjelaskan hubungan antarkonsep.';
         }
 
         $missingConcepts = [];
@@ -324,13 +337,18 @@ INSTRUCTIONS;
     {
         $maxChars = max(1, (int) config('ai.limits.essay_max_characters', 2500));
         $clamped = mb_substr(trim($answer), 0, $maxChars);
-        $neutralized = preg_replace(
-            ['/={3,}/u', '/<\s*\/?\s*jawaban_siswa\s*>/iu'],
-            ['---', ''],
-            $clamped
-        ) ?? $clamped;
+        $neutralized = preg_replace('/={3,}/u', '---', $clamped) ?? $clamped;
+        // Ulangi sampai habis: tag bersarang membentuk tag baru setelah satu kali penghapusan.
+        do {
+            $neutralized = preg_replace('/<\s*\/?\s*jawaban_siswa\s*>/iu', '', $neutralized, -1, $removed) ?? '';
+        } while ($removed > 0);
 
         return trim($neutralized);
+    }
+
+    protected function hasSentenceStructure(string $answer): bool
+    {
+        return (bool) preg_match('/\b(yang|karena|sebab|akibat\w*|sehingga|maka|agar|supaya|jika|kalau|bila|ketika|saat|adalah|ialah|merupakan|dan|atau|tetapi|tapi|namun|untuk|dengan|dari|di|ke|pada|dalam|oleh|itu|ini|tidak|bukan|bahwa|sebagai|dapat|bisa|akan|jadi|menjadi|the|an?|is|are|was|were|of|to|and|or|because|so|when|if|in|that|it)\b/iu', $answer);
     }
 
     protected function determineLevel(int $score): string

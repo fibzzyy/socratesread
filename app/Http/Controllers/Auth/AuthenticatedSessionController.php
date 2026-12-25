@@ -72,7 +72,7 @@ class AuthenticatedSessionController extends Controller
                     ->withErrors(['email' => 'Gagal mengirim kode OTP verifikasi ke email Anda. Silakan coba beberapa saat lagi.']);
             }
 
-            $request->session()->put('pending_user_id', $user->id);
+            OtpVerificationController::markPending($request, $user);
 
             return redirect()->route('verification.otp')->with('notice', 'Email Anda belum diverifikasi. Silakan masukkan kode OTP yang telah dikirim ke ' . $user->email);
         }
@@ -97,7 +97,7 @@ class AuthenticatedSessionController extends Controller
         $user = User::where('email', $email)->first();
 
         if (! $user) {
-            $currentYear = (int) date('Y');
+            $currentYear = User::academicYear();
             $attributes = $role === 'teacher'
                 ? [
                     'name' => 'Budi Raharjo, M.Pd.',

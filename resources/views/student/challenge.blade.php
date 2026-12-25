@@ -242,7 +242,7 @@
         evalFeedbackText.textContent = feedback;
 
         if (Array.isArray(missing) && missing.length > 0) {
-            evalMissingList.innerHTML = missing.map(c => `<li>${c}</li>`).join('');
+            evalMissingList.innerHTML = missing.map(c => `<li>${escapeHtml(c)}</li>`).join('');
             evalMissingBox.hidden = false;
         } else {
             evalMissingBox.hidden = true;

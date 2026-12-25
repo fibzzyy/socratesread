@@ -111,8 +111,7 @@
             <p class="skill-intro">Hanya progres anggota kelas pada dokumen yang Anda unggah yang ditampilkan. Isi jawaban pribadi siswa tidak ditampilkan.</p>
             <div class="teacher-table-wrap"><table class="teacher-student-table"><thead><tr><th scope="col">Siswa</th><th scope="col">Sesi</th><th scope="col">Selesai</th><th scope="col">Progres</th><th scope="col">XP bacaan</th><th scope="col">Aktivitas</th></tr></thead><tbody>
                 @forelse ($students as $student)
-                    @php($currentYear = (int) now()->year)
-                    @php($studentGrade = $student->entry_grade ? min(12, $student->entry_grade + max(0, $currentYear - ($student->enrollment_year ?? $currentYear))) : null)
+                    @php($studentGrade = \App\Models\User::gradeFor($student->entry_grade, $student->enrollment_year))
                     <tr><td><button type="button" class="teacher-student-name hover:text-blue-600 transition text-left cursor-pointer group" data-student-btn data-detail-url="{{ route('teacher.students.show', $student->id) }}" title="Lihat detail belajar {{ $student->name }}"><span class="avatar avatar-empty group-hover:ring-2 group-hover:ring-blue-400 transition"><x-icon name="user" class="avatar-placeholder-icon" /></span><div><strong class="group-hover:underline text-slate-800 group-hover:text-blue-600">{{ $student->name }}</strong>@if ($studentGrade) <span class="rounded bg-blue-50 px-1.5 py-0.5 text-[10px] font-semibold text-blue-700">Kelas {{ $studentGrade }}</span>@endif</div></button></td><td>{{ $student->session_count }}</td><td>{{ $student->completed_count }}</td><td><span class="teacher-progress-cell"><span class="skill-track"><span style="width:{{ min(100, (int) $student->average_progress) }}%"></span></span><small>{{ (int) $student->average_progress }}%</small></span></td><td>{{ (int) $student->earned_xp }}</td><td>{{ $student->last_activity_at ? \Illuminate\Support\Carbon::parse($student->last_activity_at)->locale('id')->diffForHumans() : '—' }}</td></tr>
                 @empty
                     <tr><td colspan="6"><div class="teacher-empty-state"><span class="session-icon"><x-icon name="lightbulb" /></span><strong>Belum ada anggota kelas yang membaca</strong><p>Setelah siswa bergabung ke kelas dan membaca dokumen Anda, ringkasan progresnya akan muncul di sini.</p></div></td></tr>
@@ -271,6 +270,8 @@
                 });
             });
 
+            const escapeHtml = (str) => String(str ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' }[ch]));
+
             const renderStudentDetail = (data) => {
                 const s = data.student;
                 document.getElementById('modalStudentTitle').textContent = s.name;
@@ -289,7 +290,7 @@
                 const avatarBox = document.getElementById('modalAvatarBox');
                 if (s.avatar_url) {
                     avatarBox.classList.remove('avatar-empty');
-                    avatarBox.innerHTML = `<img src="${s.avatar_url}" alt="${s.name}" class="size-full object-cover">`;
+                    avatarBox.innerHTML = `<img src="${escapeHtml(s.avatar_url)}" alt="${escapeHtml(s.name)}" class="size-full object-cover">`;
                 } else {
                     avatarBox.classList.add('avatar-empty');
                     avatarBox.innerHTML = '<span class="avatar-placeholder" aria-hidden="true"></span>';
@@ -331,13 +332,13 @@
                             <div class="flex items-start justify-between gap-2">
                                 <div class="min-w-0">
                                     <div class="flex items-center gap-1.5 flex-wrap">
-                                        <span class="rounded bg-blue-50 px-1.5 py-0.5 text-[10px] font-semibold text-blue-700">${sess.category}</span>
-                                        <span class="rounded bg-slate-200/70 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600">${sess.target_grade}</span>
+                                        <span class="rounded bg-blue-50 px-1.5 py-0.5 text-[10px] font-semibold text-blue-700">${escapeHtml(sess.category)}</span>
+                                        <span class="rounded bg-slate-200/70 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600">${escapeHtml(sess.target_grade)}</span>
                                     </div>
-                                    <h4 class="font-bold text-slate-800 text-sm mt-1 truncate">${sess.title}</h4>
+                                    <h4 class="font-bold text-slate-800 text-sm mt-1 truncate">${escapeHtml(sess.title)}</h4>
                                 </div>
                                 <span class="rounded-full px-2 py-0.5 text-[10px] font-semibold ${sess.is_completed ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}">
-                                    ${sess.status}
+                                    ${escapeHtml(sess.status)}
                                 </span>
                             </div>
                             <div class="space-y-1">
@@ -350,7 +351,7 @@
                                 </div>
                             </div>
                             <div class="flex items-center justify-between text-[11px] text-slate-400 pt-1 border-t border-slate-100">
-                                <span>Mulai: ${sess.started_at}</span>
+                                <span>Mulai: ${escapeHtml(sess.started_at)}</span>
                                 <span>Latihan dijawab: <strong>${sess.answers_count}</strong></span>
                             </div>
                         `;

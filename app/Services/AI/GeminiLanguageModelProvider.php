@@ -67,14 +67,16 @@ class GeminiLanguageModelProvider implements LanguageModel
             $payload['generationConfig'] = $generationConfig;
         }
 
-        $endpoint = "{$baseUrl}/models/{$model}:generateContent?key={$apiKey}";
+        $endpoint = "{$baseUrl}/models/{$model}:generateContent";
         $maxAttempts = max(1, (int) ($options['max_attempts'] ?? 2));
         $lastException = null;
 
         for ($attempt = 1; $attempt <= $maxAttempts; $attempt++) {
             try {
+                // Kunci dikirim lewat header: URL ikut tercetak di pesan galat koneksi dan log.
                 $http = Http::acceptJson()
                     ->asJson()
+                    ->withHeaders(['x-goog-api-key' => $apiKey])
                     ->connectTimeout(10)
                     ->timeout($timeout);
 

@@ -16,7 +16,7 @@
                 </div>
                 <div class="text-right text-xs text-slate-500">
                     <p>Dicetak pada: <strong>{{ now()->locale('id')->translatedFormat('d F Y, H:i') }} WIB</strong></p>
-                    <p>Tahun Ajaran: <strong>{{ date('Y') }}/{{ date('Y') + 1 }}</strong></p>
+                    <p>Tahun Ajaran: <strong>{{ \App\Models\User::academicYear() }}/{{ \App\Models\User::academicYear() + 1 }}</strong></p>
                 </div>
             </div>
         </div>

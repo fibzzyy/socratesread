@@ -35,8 +35,8 @@ class DemoAccountsSeeder extends Seeder
                 'nip_nuptk' => null,
                 'nisn' => '0081234567',
                 'entry_grade' => 10,
-                'enrollment_year' => (int) date('Y'),
-                'graduation_year' => (int) date('Y') + 2,
+                'enrollment_year' => User::academicYear(),
+                'graduation_year' => User::academicYear() + 2,
                 'email_verified_at' => now(),
             ]
         );

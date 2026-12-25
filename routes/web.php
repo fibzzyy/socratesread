@@ -45,27 +45,21 @@ Route::middleware('guest')->group(function () {
 
 Route::post('/logout', [AuthenticatedSessionController::class, 'destroy'])->middleware('auth')->name('logout');
 
-Route::get('/avatar/{user}', function (\App\Models\User $user) {
-    if (! $user->avatar_path || ! \Illuminate\Support\Facades\Storage::disk('public')->exists($user->avatar_path)) {
-        abort(404);
-    }
+// Content-Type diambil dari ekstensi, bukan ditebak dari isi, agar unggahan tidak pernah disajikan sebagai HTML.
+$serveImage = function (?string $path) {
+    $type = ['jpg' => 'image/jpeg', 'jpeg' => 'image/jpeg', 'png' => 'image/png', 'webp' => 'image/webp'][strtolower(pathinfo((string) $path, PATHINFO_EXTENSION))] ?? null;
+    $disk = \Illuminate\Support\Facades\Storage::disk('public');
+    abort_unless($path && $type && $disk->exists($path), 404);
 
-    return response()->file(
-        \Illuminate\Support\Facades\Storage::disk('public')->path($user->avatar_path),
-        ['Cache-Control' => 'public, max-age=86400']
-    );
-})->name('avatar');
+    return response()->file($disk->path($path), [
+        'Cache-Control' => 'public, max-age=86400',
+        'Content-Type' => $type,
+        'X-Content-Type-Options' => 'nosniff',
+    ]);
+};
 
-Route::get('/cover/{user}', function (\App\Models\User $user) {
-    if (! $user->cover_path || ! \Illuminate\Support\Facades\Storage::disk('public')->exists($user->cover_path)) {
-        abort(404);
-    }
-
-    return response()->file(
-        \Illuminate\Support\Facades\Storage::disk('public')->path($user->cover_path),
-        ['Cache-Control' => 'public, max-age=86400']
-    );
-})->name('cover');
+Route::get('/avatar/{user}', fn (\App\Models\User $user) => $serveImage($user->avatar_path))->name('avatar');
+Route::get('/cover/{user}', fn (\App\Models\User $user) => $serveImage($user->cover_path))->name('cover');
 
 Route::get('/', \App\Http\Controllers\LandingPageController::class)->name('home');
 
