@@ -1,0 +1,4 @@
+# The app runs on Vercel (see vercel.json). Netlify cannot run PHP, so its
+# builds are skipped: exit code 0 from "ignore" cancels the build.
+[build]
+  ignore = "exit 0"
