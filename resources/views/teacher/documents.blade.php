@@ -890,7 +890,7 @@
                             optionsHtml += `
                                 <div class="flex items-start gap-2.5 p-2 rounded-lg text-xs ${isCorrect ? 'bg-emerald-50 border border-emerald-300 text-emerald-950 font-semibold' : 'bg-white border border-slate-200 text-slate-700'}">
                                     <span class="inline-flex items-center justify-center w-5 h-5 rounded-md text-[10px] font-bold shrink-0 ${isCorrect ? 'bg-emerald-600 text-white' : 'bg-slate-100 text-slate-600'}">
-                                        ${opt.key}
+                                        ${escapeHtml(opt.key)}
                                     </span>
                                     <span class="flex-1">${escapeHtml(opt.text)}</span>
                                     ${isCorrect ? '<span class="text-[10px] uppercase font-bold text-emerald-700 bg-emerald-100/70 px-1.5 py-0.5 rounded shrink-0">Kunci Jawaban</span>' : ''}
@@ -1129,11 +1129,11 @@
                         let contentHtml = '';
                         if (isEssay) {
                             contentHtml = `
-                                <h4 class="text-xs font-bold text-slate-900 leading-snug">${item.question}</h4>
+                                <h4 class="text-xs font-bold text-slate-900 leading-snug">${escapeHtml(item.question)}</h4>
                                 ${item.rubric ? `
                                     <div class="rounded-lg bg-purple-50/70 border border-purple-200/60 p-2.5 text-[11px] text-purple-950 flex items-start gap-1.5 mt-2">
                                         <span class="font-bold text-purple-700 shrink-0">🔑 Kunci Jawaban:</span>
-                                        <span>${item.rubric}</span>
+                                        <span>${escapeHtml(item.rubric)}</span>
                                     </div>
                                 ` : ''}
                             `;
@@ -1149,13 +1149,13 @@
                                         <span class="inline-flex items-center justify-center w-5 h-5 rounded-md text-[10px] font-bold shrink-0 ${isCorrect ? 'bg-emerald-600 text-white' : 'bg-slate-100 text-slate-600'}">
                                             ${k}
                                         </span>
-                                        <span class="flex-1">${text}</span>
+                                        <span class="flex-1">${escapeHtml(text)}</span>
                                         ${isCorrect ? '<span class="text-[10px] uppercase font-bold text-emerald-700 bg-emerald-100/70 px-1.5 py-0.5 rounded shrink-0">Kunci Jawaban</span>' : ''}
                                     </div>
                                 `;
                             });
                             contentHtml = `
-                                <h4 class="text-xs font-bold text-slate-900 leading-snug">${item.question}</h4>
+                                <h4 class="text-xs font-bold text-slate-900 leading-snug">${escapeHtml(item.question)}</h4>
                                 <div class="space-y-1.5 pt-1">
                                     ${optionsHtml}
                                 </div>

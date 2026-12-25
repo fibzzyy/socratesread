@@ -137,19 +137,33 @@ class User extends Authenticatable
     }
 
     /**
-     * Menghitung tingkat kelas berjalan (current grade) secara dinamis mengikuti tahun berjalan.
+     * Tahun awal tahun ajaran berjalan. Tahun ajaran berganti setiap 1 Juli:
+     * Juli 2026 sampai Juni 2027 = 2026. enrollment_year dan graduation_year memakai satuan ini.
      */
-    public function currentGrade(): ?int
+    public static function academicYear(): int
     {
-        if ($this->entry_grade === null) {
+        $now = now();
+
+        return $now->month >= 7 ? $now->year : $now->year - 1;
+    }
+
+    public static function gradeFor(?int $entryGrade, ?int $enrollmentYear): ?int
+    {
+        if (! $entryGrade) {
             return null;
         }
 
-        $currentYear = (int) now()->year;
-        $enrollmentYear = (int) ($this->enrollment_year ?? $currentYear);
-        $yearsElapsed = max(0, $currentYear - $enrollmentYear);
+        $academicYear = self::academicYear();
 
-        return min(12, (int) $this->entry_grade + $yearsElapsed);
+        return min(12, $entryGrade + max(0, $academicYear - ($enrollmentYear ?? $academicYear)));
+    }
+
+    /**
+     * Menghitung tingkat kelas berjalan (current grade) secara dinamis mengikuti tahun ajaran.
+     */
+    public function currentGrade(): ?int
+    {
+        return self::gradeFor($this->entry_grade, $this->enrollment_year);
     }
 
     /**
@@ -191,7 +205,7 @@ class User extends Authenticatable
             return true;
         }
 
-        return (int) now()->year <= (int) $this->graduation_year;
+        return self::academicYear() <= (int) $this->graduation_year;
     }
 
     /**

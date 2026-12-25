@@ -22,23 +22,49 @@ class OtpVerificationController extends Controller
 
     public function create(Request $request): View|RedirectResponse
     {
-        $userId = $request->session()->get('pending_user_id') ?? auth()->id();
-        $user = $userId ? User::find($userId) : null;
+        $user = $this->pendingUser($request);
 
         if (! $user) {
             return redirect()->route('login');
         }
 
-        if ($user->email_verified_at !== null) {
-            if (! auth()->check()) {
-                Auth::login($user);
-            }
-            return redirect()->to(ClassroomJoinRedirect::resolve($request, $user));
-        }
-
         return view('auth.verify-otp', [
             'user' => $user,
         ]);
+    }
+
+    /**
+     * Akun yang sedang menunggu OTP di sesi ini. Sesi tidak pernah membuktikan kepemilikan email:
+     * akun yang sudah terverifikasi, atau yang kata sandinya diganti pendaftaran lain, ditolak.
+     */
+    private function pendingUser(Request $request): ?User
+    {
+        $session = $request->session();
+        $user = User::find($session->get('pending_user_id'));
+        $expected = $session->get('pending_user_fingerprint');
+
+        if ($user
+            && $user->email_verified_at === null
+            && ($expected === null || hash_equals($expected, self::fingerprint($user)))) {
+            return $user;
+        }
+
+        $session->forget(['pending_user_id', 'pending_user_fingerprint']);
+
+        return null;
+    }
+
+    public static function markPending(Request $request, User $user): void
+    {
+        $request->session()->put([
+            'pending_user_id' => $user->id,
+            'pending_user_fingerprint' => self::fingerprint($user),
+        ]);
+    }
+
+    private static function fingerprint(User $user): string
+    {
+        return hash('sha256', (string) $user->password);
     }
 
     public function store(Request $request): RedirectResponse
@@ -50,8 +76,7 @@ class OtpVerificationController extends Controller
             'otp.size' => 'Kode OTP harus berupa 6 digit angka.',
         ]);
 
-        $userId = $request->session()->get('pending_user_id') ?? auth()->id();
-        $user = $userId ? User::find($userId) : null;
+        $user = $this->pendingUser($request);
 
         if (! $user) {
             return redirect()->route('login')->withErrors(['email' => 'Sesi verifikasi telah kedaluwarsa. Silakan masuk kembali.']);
@@ -91,7 +116,7 @@ class OtpVerificationController extends Controller
             'otp_expires_at' => null,
         ]);
 
-        $request->session()->forget('pending_user_id');
+        $request->session()->forget(['pending_user_id', 'pending_user_fingerprint']);
         Auth::login($user);
         $request->session()->regenerate();
 
@@ -101,8 +126,7 @@ class OtpVerificationController extends Controller
 
     public function resend(Request $request): RedirectResponse
     {
-        $userId = $request->session()->get('pending_user_id') ?? auth()->id();
-        $user = $userId ? User::find($userId) : null;
+        $user = $this->pendingUser($request);
 
         if (! $user) {
             return redirect()->route('login');

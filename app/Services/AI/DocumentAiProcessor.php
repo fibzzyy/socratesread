@@ -343,10 +343,7 @@ INSTRUCTIONS;
                     ];
                 }
 
-                $correctKey = strtoupper((string) ($qq['k'] ?? $qq['correct_answer'] ?? 'A'));
-                if (! in_array($correctKey, ['A', 'B', 'C', 'D'], true)) {
-                    $correctKey = 'A';
-                }
+                $correctKey = strtoupper(trim((string) ($qq['k'] ?? $qq['correct_answer'] ?? '')));
 
                 $rawQuizItem = [
                     'sequence' => $seq,
@@ -917,15 +914,18 @@ INSTRUCTIONS;
                         ];
                     }
 
-                    $updatedData = [
+                    $updatedData = $this->sanitizeQuizQuestionItem([
                         'question' => $this->formatter->restoreMissingSpaces((string) $parsed['question']),
                         'options' => $cleanedOptions,
-                        'correct_answer' => strtoupper(trim((string) ($parsed['correct_answer'] ?? 'A'))),
+                        'correct_answer' => strtoupper(trim((string) ($parsed['correct_answer'] ?? ''))),
                         'explanation' => $this->formatter->restoreMissingSpaces((string) ($parsed['explanation'] ?? 'Pembahasan berdasarkan fakta materi.')),
-                    ];
+                    ], $body);
 
-                    $question->update($updatedData);
-                    return $updatedData;
+                    if ($updatedData !== null) {
+                        $question->update($updatedData);
+
+                        return $updatedData;
+                    }
                 }
             } catch (Throwable $e) {
                 Log::warning('regenerateSingleQuizQuestion: AI gagal, beralih ke cadangan heuristik.', [
@@ -1059,10 +1059,7 @@ INSTRUCTIONS;
                 continue;
             }
 
-            $correctKey = strtoupper(trim((string) ($item['k'] ?? $item['correct_answer'] ?? 'A')));
-            if (! in_array($correctKey, ['A', 'B', 'C', 'D'], true)) {
-                $correctKey = 'A';
-            }
+            $correctKey = strtoupper(trim((string) ($item['k'] ?? $item['correct_answer'] ?? '')));
 
             $rawItem = [
                 'sequence' => $seq,
@@ -1301,9 +1298,8 @@ INSTRUCTIONS;
 
         // Domain: Proposal Kegiatan, Proposal Penelitian, & Laporan Ilmiah (misal PL)
         if (
-            str_contains($bodyLower, 'proposal')
+            substr_count($bodyLower, 'proposal') >= 3
             || str_contains($titleLower, 'proposal')
-            || str_contains($titleLower, 'pl')
             || (str_contains($bodyLower, 'laporan ilmiah') && str_contains($bodyLower, 'rancangan'))
         ) {
             $proposalChallenges = [
@@ -1587,8 +1583,6 @@ INSTRUCTIONS;
             str_contains($bodyLower, 'sinkronisasi proses')
             || str_contains($bodyLower, 'deadlock')
             || str_contains($bodyLower, 'race condition')
-            || str_contains($titleLower, 'p11')
-            || (isset($category) && str_contains(mb_strtolower($category), 'sistem operasi'))
         ) {
             $osChallenges = [
                 [
@@ -1645,9 +1639,6 @@ INSTRUCTIONS;
             || str_contains($bodyLower, 'sejarah dan kelahiran bahasa indonesia')
             || (str_contains($bodyLower, 'bahasa melayu') && str_contains($bodyLower, 'sumpah pemuda'))
             || (str_contains($bodyLower, 'melayu kuno') && str_contains($bodyLower, 'pasal 36'))
-            || str_contains($titleLower, 'p23')
-            || str_contains($titleLower, 'p2')
-            || str_contains($titleLower, 'pkn')
         ) {
             $bahasaChallenges = [
                 [
@@ -2831,9 +2822,6 @@ INSTRUCTIONS;
             || str_contains($bodyLower, 'sejarah dan kelahiran bahasa indonesia')
             || (str_contains($bodyLower, 'bahasa melayu') && str_contains($bodyLower, 'sumpah pemuda'))
             || (str_contains($bodyLower, 'melayu kuno') && str_contains($bodyLower, 'pasal 36'))
-            || str_contains($titleLower, 'p23')
-            || str_contains($titleLower, 'p2')
-            || str_contains($titleLower, 'pkn')
         ) {
             $bahasaPool = [
                 [
@@ -4045,11 +4033,9 @@ INSTRUCTIONS;
                 ? array_merge($geoPool, $seqPool)
                 : array_merge($seqPool, $geoPool);
         } elseif (
-            str_contains($bodyLower, 'sinkronisasi')
+            str_contains($bodyLower, 'sinkronisasi proses')
             || str_contains($bodyLower, 'deadlock')
             || str_contains($bodyLower, 'race condition')
-            || str_contains($titleLower, 'p11')
-            || (isset($category) && str_contains(mb_strtolower($category), 'sistem operasi'))
         ) {
             $osPool = [
                 [
@@ -4165,9 +4151,8 @@ INSTRUCTIONS;
             ];
             $items = $osPool;
         } elseif (
-            str_contains($bodyLower, 'proposal')
+            substr_count($bodyLower, 'proposal') >= 3
             || str_contains($titleLower, 'proposal')
-            || str_contains($titleLower, 'pl')
             || (str_contains($bodyLower, 'laporan ilmiah') && str_contains($bodyLower, 'rancangan'))
         ) {
             $proposalPool = [
@@ -4428,7 +4413,7 @@ INSTRUCTIONS;
         // Pengaman bila teks sangat mini namun target $count besar:
         // gunakan templat variatif berjenjang Taksonomi Bloom C1–C5 tanpa menyalin paragraf utuh ke soal/opsi.
         $stemVariants = [
-            0 => fn (string $dt, string $tp) => "Berdasarkan materi {$dt}, manakah pernyataan yang paling tepat mengenai \"{$tp}\"?",
+            0 => fn (string $dt, string $tp) => "Berdasarkan materi {$dt}, keterangan manakah yang benar tentang \"{$tp}\"?",
             1 => fn (string $dt, string $tp) => "Pernyataan di bawah ini yang paling akurat menjelaskan prinsip \"{$tp}\" dalam materi adalah...",
             2 => fn (string $dt, string $tp) => "Dalam penerapan materi {$dt}, bagaimanakah pemahaman yang tepat terkait gagasan \"{$tp}\"?",
             3 => fn (string $dt, string $tp) => "Analisis hubungan konsep inti yang mendasari \"{$tp}\" dalam pembahasan materi!",
@@ -5692,7 +5677,7 @@ INSTRUCTIONS;
     {
         $question = trim((string) ($item['question'] ?? ''));
         $options = $item['options'] ?? [];
-        $correctKey = strtoupper(trim((string) ($item['correct_answer'] ?? 'A')));
+        $correctKey = strtoupper(trim((string) ($item['correct_answer'] ?? '')));
         if ($question === '' || ! is_array($options) || count($options) < 4) {
             return null;
         }
@@ -5706,7 +5691,8 @@ INSTRUCTIONS;
             }
         }
 
-        $correctText = $optionMap[$correctKey] ?? ($optionMap['A'] ?? '');
+        // Kunci tidak valid menghasilkan teks kosong: soal dibuang, jangan menebak kunci.
+        $correctText = $optionMap[$correctKey] ?? '';
         if ($correctText === '' || preg_match('/^(?:belum tersedia|tidak ada|kosong)$/iu', $correctText)) {
             return null;
         }
@@ -5734,7 +5720,33 @@ INSTRUCTIONS;
             $item['correct_answer'] = $rebuilt['correct_key'];
         }
 
-        return $item;
+        return $this->shuffleQuizOptions($item);
+    }
+
+    /**
+     * Model bahasa cenderung menaruh jawaban benar di opsi A; acak agar kunci tidak bisa ditebak.
+     *
+     * @param array<string, mixed> $item
+     * @return array<string, mixed>
+     */
+    private function shuffleQuizOptions(array $item): array
+    {
+        // Pembahasan yang menyebut huruf opsi akan salah rujuk bila urutannya berubah.
+        if (preg_match('/\b(?i:pilihan|opsi|jawaban|kunci)\W{1,3}[A-D]\b/u', (string) ($item['explanation'] ?? ''))) {
+            return $item;
+        }
+
+        $options = array_values($item['options']);
+        shuffle($options);
+        foreach ($options as $i => $option) {
+            $letter = chr(65 + $i);
+            if (strtoupper(trim((string) $option['key'])) === $item['correct_answer']) {
+                $newKey = $letter;
+            }
+            $options[$i]['key'] = $letter;
+        }
+
+        return ['options' => $options, 'correct_answer' => $newKey ?? $item['correct_answer']] + $item;
     }
 
     /**

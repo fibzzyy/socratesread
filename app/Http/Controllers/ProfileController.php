@@ -15,6 +15,7 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class ProfileController extends Controller
@@ -64,7 +65,7 @@ class ProfileController extends Controller
         $rules = [
             'name' => ['required', 'string', 'max:255'],
             'avatar' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:10240'],
-            'avatar_base64' => ['nullable', 'string'],
+            'avatar_base64' => ['nullable', 'string', 'max:14000000'], // ±10 MB setelah didekode
             'cover' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:10240'],
         ];
 
@@ -84,25 +85,22 @@ class ProfileController extends Controller
 
         $validated = $request->validate($rules);
 
-        if (! empty($validated['avatar_base64']) && preg_match('/^data:image\/(\w+);base64,/', $validated['avatar_base64'], $type)) {
-            $data = substr($validated['avatar_base64'], strpos($validated['avatar_base64'], ',') + 1);
-            $decoded = base64_decode($data);
-            if ($decoded !== false) {
-                $ext = strtolower($type[1]);
-                if ($ext === 'jpeg') {
-                    $ext = 'jpg';
-                }
-                if (! in_array($ext, ['jpg', 'png', 'webp'])) {
-                    $ext = 'png';
-                }
-                $filename = 'avatars/'.Str::random(40).'.'.$ext;
-                Storage::disk('public')->put($filename, $decoded);
-
-                if ($user->avatar_path && Storage::disk('public')->exists($user->avatar_path)) {
-                    Storage::disk('public')->delete($user->avatar_path);
-                }
-                $validated['avatar_path'] = $filename;
+        if (! empty($validated['avatar_base64'])) {
+            $decoded = base64_decode(Str::after($validated['avatar_base64'], ','), true);
+            // Tipe ditentukan dari isi berkas, bukan dari klaim data URI.
+            $imageType = $decoded ? (@getimagesizefromstring($decoded)[2] ?? null) : null;
+            $ext = [IMAGETYPE_JPEG => 'jpg', IMAGETYPE_PNG => 'png', IMAGETYPE_WEBP => 'webp'][$imageType ?? 0] ?? null;
+            if ($ext === null) {
+                throw ValidationException::withMessages(['avatar' => 'Foto profil harus berupa gambar JPG, PNG, atau WebP.']);
             }
+
+            $filename = 'avatars/'.Str::random(40).'.'.$ext;
+            Storage::disk('public')->put($filename, $decoded);
+
+            if ($user->avatar_path && Storage::disk('public')->exists($user->avatar_path)) {
+                Storage::disk('public')->delete($user->avatar_path);
+            }
+            $validated['avatar_path'] = $filename;
         } elseif ($request->hasFile('avatar')) {
             $newAvatarPath = $request->file('avatar')->store('avatars', 'public');
             if ($user->avatar_path && Storage::disk('public')->exists($user->avatar_path)) {

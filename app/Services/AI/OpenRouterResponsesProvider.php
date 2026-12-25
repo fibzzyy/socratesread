@@ -56,9 +56,8 @@ class OpenRouterResponsesProvider implements LanguageModel
         if (! empty($options['json_mode'])) {
             $chatPayload['response_format'] = ['type' => 'json_object'];
         }
-        if (isset($options['reasoning']) && is_array($options['reasoning'])) {
-            $chatPayload['reasoning'] = $options['reasoning'];
-        }
+        // Token penalaran memakan jatah max_tokens sehingga jawaban JSON terpotong; matikan kecuali diminta.
+        $chatPayload['reasoning'] = $options['reasoning'] ?? ['enabled' => false];
 
         $maxAttempts = max(1, (int) ($options['max_attempts'] ?? 2));
         $lastException = null;
@@ -83,13 +82,6 @@ class OpenRouterResponsesProvider implements LanguageModel
 
                 if ($chatResponse->successful()) {
                     $content = $chatResponse->json('choices.0.message.content');
-                    if (! is_string($content) || trim($content) === '') {
-                        $reasoning = $chatResponse->json('choices.0.message.reasoning');
-                        if (is_string($reasoning) && trim($reasoning) !== '') {
-                            $content = $reasoning;
-                        }
-                    }
-
                     if (is_string($content) && trim($content) !== '') {
                         // Bersihkan tag <think>...</think>, <thought>...</thought>, [THINK] jika model reasoning menyertakannya
                         $clean = preg_replace('/<think>[\s\S]*?<\/think>/u', '', $content) ?? $content;

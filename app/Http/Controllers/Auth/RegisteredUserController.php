@@ -79,7 +79,7 @@ class RegisteredUserController extends Controller
 
         $otp = sprintf('%06d', random_int(100000, 999999));
 
-        $enrollmentYear = (int) now()->year;
+        $enrollmentYear = User::academicYear();
         $entryGrade = $validated['role'] === 'student' ? (int) ($validated['entry_grade'] ?? 10) : null;
         $graduationYear = $entryGrade ? User::calculateGraduationYear($enrollmentYear, $entryGrade) : null;
 
@@ -113,14 +113,14 @@ class RegisteredUserController extends Controller
                 'otp_code' => null,
                 'otp_expires_at' => null,
             ]);
-            $request->session()->forget('pending_user_id');
+            $request->session()->forget(['pending_user_id', 'pending_user_fingerprint']);
 
             return back()
                 ->withInput($request->except('password', 'password_confirmation'))
                 ->withErrors(['email' => 'Gagal mengirim kode OTP ke email Anda. Pastikan alamat email valid atau coba beberapa saat lagi.']);
         }
 
-        $request->session()->put('pending_user_id', $user->id);
+        OtpVerificationController::markPending($request, $user);
 
         return redirect()->route('verification.otp')->with('status', 'Kode OTP telah dikirimkan ke email Anda (' . $user->email . ').');
     }

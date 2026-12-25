@@ -759,6 +759,8 @@
         { colorClass: 'zep-card-d', shape: '■' },
     ];
 
+    const escapeHtml = (str) => String(str ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' }[ch]));
+
     // 5. Render Question
     const renderQuestion = (idx) => {
         current = idx;
@@ -784,16 +786,16 @@
             btn.setAttribute('aria-checked', String(isSelected));
             btn.dataset.key = opt.key;
 
-            let badgeHtml = `<span class="zep-shape-badge">${zepStyle.shape} ${opt.key}</span>`;
+            let badgeHtml = `<span class="zep-shape-badge">${zepStyle.shape} ${escapeHtml(opt.key)}</span>`;
 
             if (isLocked) {
                 const isCorrect = q.correct_answer && String(opt.key).toUpperCase() === String(q.correct_answer).toUpperCase();
                 if (isCorrect) {
                     btn.classList.add('is-correct-answer');
-                    badgeHtml = `<span class="zep-shape-badge bg-emerald-700">✓ ${opt.key}</span>`;
+                    badgeHtml = `<span class="zep-shape-badge bg-emerald-700">✓ ${escapeHtml(opt.key)}</span>`;
                 } else if (isSelected) {
                     btn.classList.add('is-wrong-answer');
-                    badgeHtml = `<span class="zep-shape-badge bg-red-800">✗ ${opt.key}</span>`;
+                    badgeHtml = `<span class="zep-shape-badge bg-red-800">✗ ${escapeHtml(opt.key)}</span>`;
                 }
             }
 
@@ -801,7 +803,7 @@
 
             btn.innerHTML = `
                 ${badgeHtml}
-                <span class="zep-card-text">${opt.text}</span>
+                <span class="zep-card-text">${escapeHtml(opt.text)}</span>
                 ${checkHtml}
             `;
 

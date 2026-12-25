@@ -50,10 +50,7 @@ class StudentDetailController extends Controller
             })
             ->sum('xp_awarded');
 
-        $currentYear = (int) now()->year;
-        $grade = $student->entry_grade 
-            ? 'Kelas ' . min(12, $student->entry_grade + max(0, $currentYear - ($student->enrollment_year ?? $currentYear)))
-            : null;
+        $grade = $student->currentGrade() ? 'Kelas ' . $student->currentGrade() : null;
 
         return response()->json([
             'student' => [
