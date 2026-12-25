@@ -37,6 +37,7 @@ class SocraticCoachTest extends TestCase
             'status' => 'in_progress', 'progress_percent' => 0, 'started_at' => now(),
         ]);
 
+        $this->enroll($student, $document);
         $this->actingAs($student)
             ->postJson(route('reading.coach'), [
                 'session_id' => $session->id,
@@ -117,6 +118,7 @@ class SocraticCoachTest extends TestCase
             'completed_at' => now()->subMinute(),
         ]);
 
+        $this->enroll($student, $document);
         $this->actingAs($student)
             ->postJson(route('reading.coach'), [
                 'session_id' => $session->id,

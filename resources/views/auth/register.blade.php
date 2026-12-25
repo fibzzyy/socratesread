@@ -60,13 +60,6 @@
     </style>
 </head>
 <body class="min-h-screen bg-white font-sans text-[#0f172a] antialiased overflow-x-hidden">
-    @php
-        $initialRole = old('role', request('role', 'student'));
-        if (!in_array($initialRole, ['student', 'teacher'], true)) {
-            $initialRole = 'student';
-        }
-    @endphp
-
     <div class="sr-auth-layout sr-auth-wave sr-register-page">
         <!-- KIRI: Hero Visual & Inspirasi -->
         @include('auth.partials.anywhere-right-panel')
@@ -95,30 +88,7 @@
 
                 <form method="POST" action="{{ route('register') }}" id="registerForm" data-slot="auth-form" class="space-y-3">
                     @csrf
-                    <input type="hidden" name="role" id="roleInput" value="{{ $initialRole }}">
-
-                    <!-- Role Switcher -->
-                    <div class="space-y-1">
-                        <label class="text-xs font-semibold uppercase tracking-wider text-slate-700">Daftar Sebagai</label>
-                        <div class="grid grid-cols-2 gap-1.5 rounded-xl border border-slate-200 bg-slate-100/80 p-1" role="group">
-                            <button
-                                type="button"
-                                data-role-btn="student"
-                                aria-pressed="{{ $initialRole === 'student' ? 'true' : 'false' }}"
-                                class="inline-flex h-8 items-center justify-center rounded-lg px-3 text-xs font-semibold transition-all {{ $initialRole === 'student' ? 'bg-blue-600 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900' }}"
-                            >
-                                Siswa
-                            </button>
-                            <button
-                                type="button"
-                                data-role-btn="teacher"
-                                aria-pressed="{{ $initialRole === 'teacher' ? 'true' : 'false' }}"
-                                class="inline-flex h-8 items-center justify-center rounded-lg px-3 text-xs font-semibold transition-all {{ $initialRole === 'teacher' ? 'bg-blue-600 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900' }}"
-                            >
-                                Guru
-                            </button>
-                        </div>
-                    </div>
+                    <input type="hidden" name="role" value="student">
 
                     <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
                         <div class="space-y-1">
@@ -163,7 +133,7 @@
                         >
                     </div>
 
-                    <div id="studentFieldGroup" class="grid grid-cols-1 gap-3 sm:grid-cols-2 {{ $initialRole === 'student' ? '' : 'hidden' }}">
+                    <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
                         <div class="space-y-1">
                             <label for="nisn" class="text-xs font-semibold uppercase tracking-wider text-slate-700">NISN</label>
                             <input
@@ -172,7 +142,7 @@
                                 type="text"
                                 value="{{ old('nisn') }}"
                                 placeholder="10 digit"
-                                {{ $initialRole === 'student' ? 'required' : '' }}
+                                required
                                 class="sr-input-field flex h-10 w-full rounded-xl border border-slate-200/90 bg-slate-50/70 px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none @error('nisn') border-red-500 @enderror"
                             >
                         </div>
@@ -182,7 +152,7 @@
                             <select
                                 id="entry_grade"
                                 name="entry_grade"
-                                {{ $initialRole === 'student' ? 'required' : '' }}
+                                required
                                 class="sr-input-field flex h-10 w-full rounded-xl border border-slate-200/90 bg-slate-50/70 px-3 text-sm text-slate-900 focus:outline-none @error('entry_grade') border-red-500 @enderror"
                             >
                                 @php $selectedGrade = (int) old('entry_grade', 10); @endphp
@@ -191,19 +161,6 @@
                                 <option value="12" {{ $selectedGrade === 12 ? 'selected' : '' }}>Kelas 12</option>
                             </select>
                         </div>
-                    </div>
-
-                    <div id="teacherFieldGroup" class="space-y-1 {{ $initialRole === 'teacher' ? '' : 'hidden' }}">
-                        <label class="text-xs font-semibold uppercase tracking-wider text-slate-700" for="nip_nuptk">NUPTK</label>
-                        <input
-                            id="nip_nuptk"
-                            name="nip_nuptk"
-                            type="text"
-                            value="{{ old('nip_nuptk') }}"
-                            placeholder="Nomor identitas pendidik"
-                            {{ $initialRole === 'teacher' ? 'required' : '' }}
-                            class="sr-input-field flex h-10 w-full rounded-xl border border-slate-200/90 bg-slate-50/70 px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none @error('nip_nuptk') border-red-500 @enderror"
-                        >
                     </div>
 
                     <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -291,46 +248,6 @@
 
     <script>
         (() => {
-            const roleInput = document.getElementById('roleInput');
-            const roleButtons = document.querySelectorAll('[data-role-btn]');
-            const studentGroup = document.getElementById('studentFieldGroup');
-            const teacherGroup = document.getElementById('teacherFieldGroup');
-            const nisnInput = document.getElementById('nisn');
-            const entryGradeSelect = document.getElementById('entry_grade');
-            const nuptkInput = document.getElementById('nip_nuptk');
-
-            function setRole(role) {
-                roleInput.value = role;
-
-                roleButtons.forEach((btn) => {
-                    const isSelected = btn.getAttribute('data-role-btn') === role;
-                    btn.setAttribute('aria-pressed', isSelected ? 'true' : 'false');
-                    btn.className = isSelected
-                        ? 'inline-flex h-8 items-center justify-center rounded-lg px-3 text-xs font-semibold transition-all bg-blue-600 text-white shadow-xs'
-                        : 'inline-flex h-8 items-center justify-center rounded-lg px-3 text-xs font-semibold transition-all text-slate-600 hover:text-slate-900';
-                });
-
-                if (role === 'teacher') {
-                    studentGroup.classList.add('hidden');
-                    teacherGroup.classList.remove('hidden');
-                    nisnInput.required = false;
-                    if (entryGradeSelect) entryGradeSelect.required = false;
-                    nuptkInput.required = true;
-                } else {
-                    teacherGroup.classList.add('hidden');
-                    studentGroup.classList.remove('hidden');
-                    nuptkInput.required = false;
-                    nisnInput.required = true;
-                    if (entryGradeSelect) entryGradeSelect.required = true;
-                }
-            }
-
-            roleButtons.forEach((btn) => {
-                btn.addEventListener('click', () => {
-                    setRole(btn.getAttribute('data-role-btn'));
-                });
-            });
-
             const passwordFields = [
                 {
                     input: document.getElementById('password'),

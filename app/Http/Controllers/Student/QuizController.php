@@ -22,7 +22,7 @@ class QuizController extends Controller
         $selectedStatus = $request->query('status', 'all');
 
         $query = Document::query()
-            ->availableForStudents()
+            ->accessibleTo($user)
             ->with('uploader:id,name')
             ->withCount(['quizQuestions', 'teacherChallenges'])
             ->latest('id');
@@ -45,7 +45,7 @@ class QuizController extends Controller
             ->keyBy('document_id');
 
         $categories = Document::query()
-            ->availableForStudents()
+            ->accessibleTo($user)
             ->whereNotNull('category')
             ->distinct()
             ->pluck('category')
@@ -146,13 +146,18 @@ class QuizController extends Controller
             }
         }
 
-        $document ??= Document::query()->availableForStudents()->latest('id')->first();
+        $document ??= Document::query()->accessibleTo($request->user())->latest('id')->first();
 
         if (! $document) {
             return redirect()->route('dashboard')->with('notice', 'Belum ada bacaan atau kuis yang diterbitkan.');
         }
 
-        abort_unless($document->isAvailableForStudents(), 404);
+        abort_unless($document->isAccessibleTo($request->user()), 404);
+
+        // Latihan memakai soal yang sama dan membuka kunci, jadi baru tersedia setelah kuis bertimer dikumpulkan.
+        if ($mode === 'practice' && ! $this->hasCompletedTimedQuiz($request->user()->id, $document->id)) {
+            return redirect()->route('quiz.index')->with('notice', 'Mode Latihan terbuka setelah Anda mengumpulkan kuis bertimer untuk materi ini.');
+        }
 
         $targetCount = min(50, max(5, (int) ($document->quiz_question_count ?: 10)));
 
@@ -216,6 +221,7 @@ class QuizController extends Controller
         $savedAnswers = $attempt->answers ?? [];
         $quizDurationMinutes = (int) ($document->quiz_duration_minutes ?: 15);
         $quizDurationSeconds = $quizDurationMinutes * 60;
+        $quizSecondsLeft = $attempt->secondsLeft($document);
 
         if ($attempt->isCompleted() && ($attempt->xp_awarded ?? 0) === 0) {
             $gamification = app(GamificationService::class);
@@ -226,14 +232,41 @@ class QuizController extends Controller
         $isDemoStudent = $this->isDemoStudent(auth()->user());
         $canRetryDemo = $isLocked && $isDemoStudent;
 
-        return view('student.quiz', compact('document', 'attempt', 'quizQuestions', 'questionsPayload', 'savedAnswers', 'mode', 'isLocked', 'quizDurationMinutes', 'quizDurationSeconds', 'isDemoStudent', 'canRetryDemo'));
+        return view('student.quiz', compact('document', 'attempt', 'quizQuestions', 'questionsPayload', 'savedAnswers', 'mode', 'isLocked', 'quizDurationMinutes', 'quizDurationSeconds', 'quizSecondsLeft', 'isDemoStudent', 'canRetryDemo'));
+    }
+
+    /** Menyimpan jawaban sementara agar pengumpulan yang terlambat tetap dinilai dari jawaban sebelum waktu habis. */
+    public function saveDraft(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'attempt_id' => ['required', 'integer'],
+            'answers' => ['present', 'array', 'max:50'],
+            'answers.*' => ['nullable', 'string', 'max:5'],
+        ]);
+
+        $attempt = StudentQuizAttempt::query()
+            ->with('document')
+            ->whereKey($data['attempt_id'])
+            ->where('user_id', $request->user()->id)
+            ->firstOrFail();
+
+        abort_if($attempt->isCompleted() || $attempt->isPastDeadline(), 409, 'Waktu kuis sudah berakhir.');
+
+        // Pembaruan bersyarat supaya draf yang datang terlambat tidak menimpa kuis yang baru dikumpulkan.
+        StudentQuizAttempt::query()
+            ->whereKey($attempt->id)
+            ->where('status', 'in_progress')
+            ->update(['answers' => json_encode((object) $data['answers'])]);
+
+        return response()->json(['saved' => true]);
     }
 
     public function submit(Request $request, GamificationService $gamification): JsonResponse
     {
         $data = $request->validate([
             'attempt_id' => ['required', 'integer'],
-            'answers' => ['required', 'array'],
+            'answers' => ['present', 'array', 'max:50'],
+            'answers.*' => ['nullable', 'string', 'max:5'],
             'time_spent_seconds' => ['nullable', 'integer', 'min:0'],
         ]);
 
@@ -249,10 +282,19 @@ class QuizController extends Controller
             ], 403);
         }
 
+        abort_unless($attempt->document && $attempt->document->isAccessibleTo($request->user()), 404);
+        abort_if(
+            $attempt->mode === 'practice' && ! $this->hasCompletedTimedQuiz($attempt->user_id, $attempt->document_id),
+            403,
+            'Kumpulkan kuis bertimer lebih dulu sebelum mengerjakan latihan.'
+        );
+
+        $isLate = $attempt->isPastDeadline();
+
         $targetCount = min(50, max(5, (int) ($attempt->document->quiz_question_count ?: 10)));
         $quizQuestions = $attempt->document->quizQuestions()->orderBy('sequence')->take($targetCount)->get();
         $total = $quizQuestions->count();
-        $submittedAnswers = $data['answers'];
+        $submittedAnswers = $isLate ? ($attempt->answers ?? []) : $data['answers'];
 
         $correctCount = 0;
         $feedback = [];
@@ -294,6 +336,7 @@ class QuizController extends Controller
 
         return response()->json([
             'completed' => true,
+            'late' => $isLate,
             'score' => $score,
             'correct_count' => $correctCount,
             'total_questions' => $total,
@@ -312,7 +355,7 @@ class QuizController extends Controller
         ]);
 
         $document = Document::query()->findOrFail($data['document_id']);
-        abort_unless($document->isAvailableForStudents(), 404);
+        abort_unless($document->isAccessibleTo($request->user()), 404);
 
         $mode = $data['mode'] ?? 'timed_quiz';
 
@@ -329,6 +372,16 @@ class QuizController extends Controller
         return redirect()
             ->route($routeName, ['document' => $document->id])
             ->with('notice', 'Tantangan Socrates direset. Silakan coba kerjakan ulang!');
+    }
+
+    private function hasCompletedTimedQuiz(int $userId, int $documentId): bool
+    {
+        return StudentQuizAttempt::query()
+            ->where('user_id', $userId)
+            ->where('document_id', $documentId)
+            ->where('mode', 'timed_quiz')
+            ->where('status', 'completed')
+            ->exists();
     }
 
     private function isDemoStudent(?User $user): bool

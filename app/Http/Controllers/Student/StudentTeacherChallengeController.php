@@ -21,7 +21,7 @@ class StudentTeacherChallengeController extends Controller
 {
     public function show(Document $document, TeacherChallengeScoringService $scoring): View|RedirectResponse
     {
-        abort_unless($document->isAvailableForStudents(), 404);
+        abort_unless($document->isAccessibleTo(auth()->user()), 404);
 
         $challenges = $document->teacherChallenges()->orderBy('sequence')->get();
 
@@ -71,7 +71,7 @@ class StudentTeacherChallengeController extends Controller
         AnswerHighlightService $highlightService,
         TeacherChallengeScoringService $scoring
     ): JsonResponse {
-        if (! $document->isAvailableForStudents()) {
+        if (! $document->isAccessibleTo($request->user())) {
             if ($request->wantsJson() || $request->expectsJson()) {
                 return response()->json(['message' => 'Materi atau tantangan belum tersedia.'], 404);
             }
@@ -161,7 +161,7 @@ class StudentTeacherChallengeController extends Controller
         AnswerHighlightService $highlightService,
         TeacherChallengeScoringService $scoring
     ): JsonResponse|RedirectResponse {
-        if (! $document->isAvailableForStudents()) {
+        if (! $document->isAccessibleTo($request->user())) {
             if ($request->wantsJson() || $request->expectsJson()) {
                 return response()->json(['message' => 'Materi atau tantangan belum tersedia.'], 404);
             }
@@ -410,6 +410,10 @@ class StudentTeacherChallengeController extends Controller
             $feedback = $evalResult->feedback ?: 'Jawaban Anda tepat, logis, dan sesuai dengan fakta materi bacaan.';
         }
 
+        if ($evalResult->needsReview()) {
+            $feedback .= ' Nilai ini sementara karena penilaian AI sedang tidak tersedia. Guru dapat meninjaunya.';
+        }
+
         $matchedSpans = is_array($evalResult->layerDetails['matched_spans'] ?? null)
             ? $evalResult->layerDetails['matched_spans']
             : [];
@@ -438,6 +442,7 @@ class StudentTeacherChallengeController extends Controller
             'matched_spans' => $matchedSpans,
             'missing_concepts' => $evalResult->missingConcepts,
             'hint' => $evalResult->hint,
+            'needs_review' => $evalResult->needsReview(),
         ];
     }
 

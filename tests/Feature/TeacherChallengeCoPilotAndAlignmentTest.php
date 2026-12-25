@@ -246,6 +246,7 @@ TEXT;
         $this->assertNotEmpty($savedChallenge->reference_excerpt);
         $this->assertStringContainsStringIgnoringCase('Trigatra', $savedChallenge->reference_excerpt);
 
+        $this->enroll($student, $document);
         $submitRes = $this->actingAs($student)->post(route('student.teacher-challenges.submit', $document), [
             'answers' => [
                 $savedChallenge->id => 'Trigatra Bangun Bahasa merupakan gagasan Anton Moeliono yang menggabungkan peran bahasa Indonesia, bahasa daerah, dan bahasa asing untuk membangun bangsa.',

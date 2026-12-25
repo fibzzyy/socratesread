@@ -74,6 +74,7 @@ class ChallengeLockTest extends TestCase
         ]);
 
         // Student answers Q1
+        $this->enroll($student, $document);
         $res1 = $this->actingAs($student)->postJson(route('challenge.answer'), [
             'session_id' => $session->id,
             'question_id' => $questions[0]->id,
@@ -124,6 +125,7 @@ class ChallengeLockTest extends TestCase
         ]);
 
         // Attempt to modify answer on locked session
+        $this->enroll($student, $document);
         $response = $this->actingAs($student)->postJson(route('challenge.answer'), [
             'session_id' => $session->id,
             'question_id' => $questions[0]->id,
@@ -185,6 +187,7 @@ class ChallengeLockTest extends TestCase
             'answered_at' => now()->subMinutes(25),
         ]);
 
+        $this->enroll($student, $document);
         $response = $this->actingAs($student)->get(route('challenge', ['session' => $session->id]));
 
         $response->assertOk();
@@ -210,6 +213,7 @@ class ChallengeLockTest extends TestCase
         ]);
 
         // Student opens reading page
+        $this->enroll($student, $document);
         $response = $this->actingAs($student)->get(route('reading', ['document' => $document->id]));
 
         $response->assertOk();
@@ -298,6 +302,7 @@ class ChallengeLockTest extends TestCase
             'activity_date' => now()->toDateString(),
         ]);
 
+        $this->enroll($demoStudent, $document);
         $this->actingAs($demoStudent)
             ->get(route('challenge', ['session' => $session->id]))
             ->assertOk()
@@ -344,6 +349,7 @@ class ChallengeLockTest extends TestCase
             'completed_at' => now()->subMinutes(15),
         ]);
 
+        $this->enroll($student, $document);
         $this->actingAs($student)
             ->get(route('challenge', ['session' => $session->id]))
             ->assertOk()
@@ -440,6 +446,7 @@ class ChallengeLockTest extends TestCase
             'completed_at' => now()->subMinutes(5),
         ]);
 
+        $this->enroll($demoStudent, $document);
         $this->actingAs($demoStudent)
             ->get(route('quiz.index'))
             ->assertOk()
@@ -489,6 +496,7 @@ class ChallengeLockTest extends TestCase
             'completed_at' => now()->subMinutes(5),
         ]);
 
+        $this->enroll($student, $document);
         $this->actingAs($student)
             ->get(route('quiz.index'))
             ->assertOk()

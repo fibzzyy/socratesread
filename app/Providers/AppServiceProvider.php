@@ -14,6 +14,7 @@ use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\RateLimiter;
 use RuntimeException;
 use Illuminate\Support\ServiceProvider;
+use Illuminate\Support\Str;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -85,6 +86,18 @@ class AppServiceProvider extends ServiceProvider
                 return response($message, 429, $headers);
             };
         };
+
+        // Satu sekolah sering berbagi satu IP, jadi batas ketat dihitung per email atau sesi, bukan per IP.
+        RateLimiter::for('auth-form', function (Request $request) use ($jsonOrStandard429) {
+            $email = $request->input('email');
+            $who = is_string($email) && $email !== '' ? Str::lower(trim($email)) : $request->session()->getId();
+            $response = $jsonOrStandard429('Terlalu banyak percobaan. Tunggu satu menit lalu coba lagi.');
+
+            return [
+                Limit::perMinute(6)->by('auth-form:'.$request->path().'|'.sha1($who).'|'.$request->ip())->response($response),
+                Limit::perMinute(120)->by('auth-form-ip:'.$request->path().'|'.$request->ip())->response($response),
+            ];
+        });
 
         RateLimiter::for('ai-student-coach', function (Request $request) use ($keyFor, $jsonOrStandard429) {
             $key = $keyFor($request);

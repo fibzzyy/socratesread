@@ -926,9 +926,9 @@
                         </div>
 
                         <div class="pt-2">
-                            <a href="{{ route('register', ['role' => 'teacher']) }}"
+                            <a href="{{ route('login') }}"
                                 class="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-semibold text-sm shadow-sm transition-all focus-visible:ring-2 focus-visible:ring-slate-700">
-                                <span>Daftar Sebagai Pendidik</span>
+                                <span>Masuk Sebagai Pendidik</span>
                                 <x-icon name="arrow-right" class="w-4 h-4" />
                             </a>
                         </div>

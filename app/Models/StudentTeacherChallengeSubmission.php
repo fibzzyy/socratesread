@@ -37,6 +37,11 @@ class StudentTeacherChallengeSubmission extends Model
         return $this->belongsTo(Document::class);
     }
 
+    public function needsReview(): bool
+    {
+        return collect($this->answers ?? [])->contains(fn ($answer) => is_array($answer) && ($answer['needs_review'] ?? false));
+    }
+
     public function isCompleted(): bool
     {
         return $this->status === 'completed';

@@ -433,6 +433,7 @@ class DocumentController extends Controller
                 ->join('users', 'users.id', '=', 'classroom_memberships.student_id')
                 ->where('teacher_classes.teacher_id', $document->uploaded_by)
                 ->where('teacher_classes.is_active', true)
+                ->where('teacher_classes.name', $document->category)
                 ->where('users.role', 'student')
                 ->when($document->target_grade !== 'all', fn ($query) => $query->where(function ($gradeQuery) use ($document) {
                     $gradeQuery->whereNull('teacher_classes.target_grade')

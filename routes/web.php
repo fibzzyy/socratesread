@@ -25,22 +25,22 @@ use Illuminate\Support\Facades\Route;
 
 Route::middleware('guest')->group(function () {
     Route::get('/login', [AuthenticatedSessionController::class, 'create'])->name('login');
-    Route::post('/login', [AuthenticatedSessionController::class, 'store'])->middleware('throttle:6,1');
+    Route::post('/login', [AuthenticatedSessionController::class, 'store'])->middleware('throttle:auth-form');
     Route::post('/login/demo', [AuthenticatedSessionController::class, 'demoLogin'])->middleware('throttle:demo-login')->name('login.demo');
     Route::get('/register', [RegisteredUserController::class, 'create'])->name('register');
-    Route::post('/register', [RegisteredUserController::class, 'store'])->middleware('throttle:6,1');
+    Route::post('/register', [RegisteredUserController::class, 'store'])->middleware('throttle:auth-form');
 
     Route::get('/verify-otp', [OtpVerificationController::class, 'create'])->name('verification.otp');
-    Route::post('/verify-otp', [OtpVerificationController::class, 'store'])->middleware('throttle:6,1')->name('verification.otp.submit');
-    Route::post('/verify-otp/resend', [OtpVerificationController::class, 'resend'])->middleware('throttle:6,1')->name('verification.otp.resend');
+    Route::post('/verify-otp', [OtpVerificationController::class, 'store'])->middleware('throttle:auth-form')->name('verification.otp.submit');
+    Route::post('/verify-otp/resend', [OtpVerificationController::class, 'resend'])->middleware('throttle:auth-form')->name('verification.otp.resend');
 
     Route::get('/forgot-password', [PasswordResetController::class, 'create'])->name('password.request');
-    Route::post('/forgot-password', [PasswordResetController::class, 'sendOtp'])->middleware('throttle:6,1')->name('password.email');
+    Route::post('/forgot-password', [PasswordResetController::class, 'sendOtp'])->middleware('throttle:auth-form')->name('password.email');
     Route::get('/forgot-password/verify-otp', [PasswordResetController::class, 'showVerifyOtpForm'])->name('password.otp');
-    Route::post('/forgot-password/verify-otp', [PasswordResetController::class, 'verifyOtp'])->middleware('throttle:6,1')->name('password.otp.verify');
-    Route::post('/forgot-password/resend-otp', [PasswordResetController::class, 'resendOtp'])->middleware('throttle:6,1')->name('password.resend');
+    Route::post('/forgot-password/verify-otp', [PasswordResetController::class, 'verifyOtp'])->middleware('throttle:auth-form')->name('password.otp.verify');
+    Route::post('/forgot-password/resend-otp', [PasswordResetController::class, 'resendOtp'])->middleware('throttle:auth-form')->name('password.resend');
     Route::get('/reset-password', [PasswordResetController::class, 'showResetForm'])->name('password.reset');
-    Route::post('/reset-password', [PasswordResetController::class, 'resetPassword'])->middleware('throttle:6,1')->name('password.update');
+    Route::post('/reset-password', [PasswordResetController::class, 'resetPassword'])->middleware('throttle:auth-form')->name('password.update');
 });
 
 Route::post('/logout', [AuthenticatedSessionController::class, 'destroy'])->middleware('auth')->name('logout');
@@ -91,6 +91,7 @@ Route::middleware(['auth', 'role:student'])->group(function () {
     Route::get('/quiz', [QuizController::class, 'index'])->name('quiz.index');
     Route::get('/quiz/timed/{document?}', [QuizController::class, 'timed'])->whereNumber('document')->name('quiz.timed');
     Route::get('/quiz/practice/{document?}', [QuizController::class, 'practice'])->whereNumber('document')->name('quiz.practice');
+    Route::post('/quiz/draft', [QuizController::class, 'saveDraft'])->middleware('throttle:60,1')->name('quiz.draft');
     Route::post('/quiz/submit', [QuizController::class, 'submit'])->name('quiz.submit');
     Route::post('/quiz/retry', [QuizController::class, 'retry'])->name('quiz.retry');
     Route::get('/progress', ProgressController::class)->name('progress');

@@ -15,7 +15,7 @@ class RegisterPasswordVisibilityTest extends TestCase
             ->assertSee('id="password_confirmation"', false)
             ->assertSee('aria-label="Tampilkan kata sandi"', false)
             ->assertSee("field.input.type = field.input.type === 'password' ? 'text' : 'password'", false)
-            ->assertSee('for="nip_nuptk">NUPTK</label>', false)
-            ->assertDontSee('NIP');
+            ->assertDontSee('NUPTK')
+            ->assertDontSee('data-role-btn', false);
     }
 }

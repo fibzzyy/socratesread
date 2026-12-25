@@ -113,6 +113,27 @@ class Document extends Model
             });
     }
 
+    /**
+     * Bacaan terbit dari kelas yang diikuti siswa. Satu-satunya aturan akses materi untuk siswa.
+     */
+    public function scopeAccessibleTo($query, User $student)
+    {
+        return $query->availableForStudents()->whereExists(fn ($sub) => $sub->selectRaw('1')
+            ->from('teacher_classes')
+            ->join('classroom_memberships', 'classroom_memberships.classroom_id', '=', 'teacher_classes.id')
+            ->where('classroom_memberships.student_id', $student->id)
+            ->whereColumn('teacher_classes.teacher_id', 'documents.uploaded_by')
+            ->whereColumn('teacher_classes.name', 'documents.category')
+            ->where(fn ($grade) => $grade->whereNull('teacher_classes.target_grade')
+                ->orWhere('documents.target_grade', 'all')
+                ->orWhereRaw('documents.target_grade = CAST(teacher_classes.target_grade AS VARCHAR(10))')));
+    }
+
+    public function isAccessibleTo(User $student): bool
+    {
+        return static::query()->accessibleTo($student)->whereKey($this->getKey())->exists();
+    }
+
     public function questions(): HasMany
     {
         return $this->hasMany(SocraticQuestion::class)->orderBy('sequence');

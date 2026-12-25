@@ -215,7 +215,7 @@
                         {{ $report['predicate'] }}
                     </td>
                     <td class="text-center font-bold" style="color: {{ $report['status'] === 'Tuntas' ? '#166534' : ($report['status'] === 'Perlu Bimbingan' ? '#991b1b' : '#64748b') }};">
-                        {{ $report['status'] }}
+                        {{ $report['status'] }}{{ in_array(true, $report['needs_review'], true) ? ' (perlu ditinjau)' : '' }}
                     </td>
                 </tr>
             @empty
