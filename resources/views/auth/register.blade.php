@@ -213,17 +213,39 @@
                         </div>
                     </div>
 
-                    <div class="flex items-center space-x-2 pt-0.5">
-                        <input
-                            id="terms"
-                            name="terms"
-                            type="checkbox"
-                            required
-                            class="h-4 w-4 shrink-0 rounded-md border-slate-300 text-blue-600 accent-blue-600 focus:ring-blue-600"
-                        >
-                        <label for="terms" class="cursor-pointer text-xs font-medium text-slate-600 select-none">
-                            Saya menyetujui ketentuan layanan SocratesRead
-                        </label>
+                    <div class="space-y-2 pt-0.5">
+                        <div class="flex items-start space-x-2">
+                            <input
+                                id="terms"
+                                name="terms"
+                                type="checkbox"
+                                value="1"
+                                required
+                                @checked(old('terms'))
+                                class="mt-px h-4 w-4 shrink-0 rounded-md border-slate-300 text-blue-600 accent-blue-600 focus:ring-blue-600"
+                            >
+                            <label for="terms" class="cursor-pointer text-xs font-medium text-slate-600 select-none">
+                                Saya sudah membaca dan menyetujui
+                                <a href="{{ route('privacy') }}" target="_blank" rel="noopener" class="font-semibold text-blue-600 hover:underline">kebijakan privasi</a>,
+                                termasuk pengiriman jawaban saya ke layanan AI
+                            </label>
+                        </div>
+                        @error('terms')<p class="text-xs text-red-600">{{ $message }}</p>@enderror
+                        <div class="flex items-start space-x-2">
+                            <input
+                                id="guardian_consent"
+                                name="guardian_consent"
+                                type="checkbox"
+                                value="1"
+                                required
+                                @checked(old('guardian_consent'))
+                                class="mt-px h-4 w-4 shrink-0 rounded-md border-slate-300 text-blue-600 accent-blue-600 focus:ring-blue-600"
+                            >
+                            <label for="guardian_consent" class="cursor-pointer text-xs font-medium text-slate-600 select-none">
+                                Orang tua atau wali saya mengizinkan saya membuat akun ini
+                            </label>
+                        </div>
+                        @error('guardian_consent')<p class="text-xs text-red-600">{{ $message }}</p>@enderror
                     </div>
 
                     <button

@@ -87,10 +87,21 @@ class ClassroomController extends Controller
         abort_unless($membership, 404);
 
         $classroom->students()->detach($student->id);
+        // Siswa yang dikeluarkan masih tahu kode lama.
+        $classroom->update(['join_code' => $this->newJoinCode()]);
 
         return redirect()
             ->route('teacher.classrooms.members', $classroom)
-            ->with('status', "{$student->name} telah dikeluarkan dari kelas {$classroom->name}. Progres kelas akan muncul kembali jika akun yang sama bergabung lagi.");
+            ->with('status', "{$student->name} telah dikeluarkan dari kelas {$classroom->name}. Kode gabung diganti menjadi {$classroom->join_code}; bagikan kode baru ini kepada siswa berikutnya. Progres kelas akan muncul kembali jika akun yang sama bergabung lagi.");
+    }
+
+    private function newJoinCode(): string
+    {
+        do {
+            $joinCode = Str::upper(Str::random(8));
+        } while (TeacherClass::query()->where('join_code', $joinCode)->exists());
+
+        return $joinCode;
     }
 
     private function classroomDocuments($documents, TeacherClass $classroom, int $teacherId)
@@ -123,18 +134,14 @@ class ClassroomController extends Controller
     public function store(Request $request): RedirectResponse
     {
         $validated = $request->validate([
-            'name' => ['required', 'string', 'max:120'],
+            'name' => ['required', 'string', 'max:80'], // Sama dengan batas kategori bacaan; nama yang lebih panjang tidak akan pernah cocok.
             'target_grade' => ['nullable', 'integer', 'in:10,11,12'],
         ]);
-
-        do {
-            $joinCode = Str::upper(Str::random(8));
-        } while (TeacherClass::query()->where('join_code', $joinCode)->exists());
 
         auth()->user()->teacherClasses()->create([
             'name' => $validated['name'],
             'target_grade' => $validated['target_grade'] ?? null,
-            'join_code' => $joinCode,
+            'join_code' => $this->newJoinCode(),
         ]);
 
         return redirect()->route('teacher.classrooms')->with('status', 'Kelas berhasil dibuat. Bagikan kode gabung kepada siswa.');

@@ -95,9 +95,9 @@
                 @php($studentAnswerText = trim((string) ($ans['student_answer'] ?? '')))
                 @php($words = preg_split('/\s+/u', $studentAnswerText, -1, PREG_SPLIT_NO_EMPTY) ?: [])
                 @php($wordCount = count($words))
-                @php($isBlankAnswer = $isEssay ? ($studentAnswerText === '' || $studentAnswerText === '(Tidak diisi)') : empty($ans['chosen']))
+                @php($isBlankAnswer = $isEssay ? (empty($ans['teacher_reviewed']) && in_array($studentAnswerText, ['', '(Tidak diisi)'], true)) : empty($ans['chosen']))
                 @php($isGibberish = in_array(mb_strtolower($studentAnswerText), ['how are you?', 'how are you', 'how are u', 'hei', 'hai', 'halo', 'tes', 'test', 'tidak tahu', 'fine mas fine']))
-                @php($isStrictlyWrong = ($isEssay && ! $isBlankAnswer && ($wordCount < 4 || $isGibberish || ($ans['quality_percent'] ?? 0) < 40)))
+                @php($isStrictlyWrong = ($isEssay && ! $isBlankAnswer && empty($ans['teacher_reviewed']) && ($wordCount < 4 || $isGibberish || ($ans['quality_percent'] ?? 0) < 40)))
 
                 @php($earned = ($isBlankAnswer || $isStrictlyWrong) ? 0.0 : (float) ($ans['points_earned'] ?? 0))
                 @php($status = $isBlankAnswer ? 'kosong' : ($isStrictlyWrong ? 'salah' : ($ans['evaluation_status'] ?? ($earned > 0 ? (($ans['quality_percent'] ?? 0) >= 70 ? 'benar' : 'hampir_benar') : 'salah'))))

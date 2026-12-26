@@ -37,14 +37,8 @@ class ProgressController extends Controller
         $activeClassroom = $selectedClassroomId ? $classrooms->firstWhere('id', (int) $selectedClassroomId) : null;
 
         // 3. Ringkasan Breakdown Setiap Kelas untuk ditampilkan di halaman utama
-        $teacherIds = $classrooms->pluck('teacher_id')->unique()->values();
-        $docsByTeacher = $teacherIds->isEmpty()
-            ? collect()
-            : Document::query()
-                ->where('is_published', true)
-                ->whereIn('uploaded_by', $teacherIds)
-                ->get(['id', 'uploaded_by', 'category', 'target_grade'])
-                ->groupBy('uploaded_by');
+        $accessibleDocs = Document::query()->accessibleTo($user)->get(['id', 'uploaded_by', 'category', 'target_grade']);
+        $docsByTeacher = $accessibleDocs->groupBy('uploaded_by');
 
         $allSessions = $user->readingSessions()->get(['document_id', 'status', 'progress_percent', 'updated_at']);
         $allActivities = $user->learningActivities()->get(['document_id', 'event_type', 'xp_awarded', 'activity_date']);
@@ -98,7 +92,7 @@ class ProgressController extends Controller
             $totalDocsInScope = count($filterDocumentIds);
         } else {
             $filterDocumentIds = null;
-            $totalDocsInScope = Document::query()->where('is_published', true)->count();
+            $totalDocsInScope = $accessibleDocs->count();
         }
 
         $summary = $gamification->summary($user, $filterDocumentIds);
@@ -194,31 +188,15 @@ class ProgressController extends Controller
     }
 
     /**
-     * Mengambil seluruh dokumen bacaan yang sesuai untuk kelas tertentu.
+     * Menyaring bacaan yang dapat diakses siswa menjadi milik satu kelas: nama kelas dan tingkatnya harus sama.
      */
-    protected function getDocumentsForClassroom(TeacherClass $classroom, ?Collection $preloadedDocs = null): Collection
+    protected function getDocumentsForClassroom(TeacherClass $classroom, Collection $accessibleDocs): Collection
     {
-        $allDocs = $preloadedDocs ?? Document::query()
-            ->where('is_published', true)
-            ->where('uploaded_by', $classroom->teacher_id)
-            ->get();
-
-        $classDocs = $allDocs->filter(function ($doc) use ($classroom) {
-            $cName = mb_strtolower(trim($classroom->name));
-            $dCat = mb_strtolower(trim($doc->category));
-
-            return $dCat === $cName || str_contains($cName, $dCat) || str_contains($dCat, $cName);
-        });
-
-        if ($classDocs->isEmpty()) {
-            $classDocs = $allDocs->filter(function ($doc) use ($classroom) {
-                return ! $classroom->target_grade
-                    || $doc->target_grade === 'all'
-                    || (int) $doc->target_grade === (int) $classroom->target_grade;
-            });
-        }
-
-        return $classDocs->values();
+        return $accessibleDocs->filter(fn (Document $doc) => $doc->category === $classroom->name
+            && (! $classroom->target_grade
+                || $doc->target_grade === 'all'
+                || (int) $doc->target_grade === (int) $classroom->target_grade))
+            ->values();
     }
 
     /**
@@ -234,7 +212,7 @@ class ProgressController extends Controller
     {
         $scopeDocIds = $filterDocumentIds !== null
             ? array_values(array_unique(array_map('intval', $filterDocumentIds)))
-            : Document::query()->where('is_published', true)->pluck('id')->map(fn ($id) => (int) $id)->all();
+            : Document::query()->accessibleTo($user)->pluck('id')->map(fn ($id) => (int) $id)->all();
 
         $docCount = count($scopeDocIds);
 

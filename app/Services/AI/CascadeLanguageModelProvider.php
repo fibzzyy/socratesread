@@ -9,14 +9,19 @@ use Throwable;
 
 class CascadeLanguageModelProvider implements LanguageModel
 {
+    /** Sisa waktu di bawah ini tidak cukup untuk jawaban yang berguna. */
+    private const MIN_CALL_SECONDS = 3;
+
     protected ?string $lastUsedProvider = null;
     protected ?int $lastExecutionTimeMs = null;
 
     /**
      * @param array<int, array{name: string, provider: LanguageModel}> $providers
+     * @param float|null $deadline Waktu Unix saat seluruh panggilan AI dalam satu permintaan web harus berhenti
      */
     public function __construct(
-        protected array $providers = []
+        protected array $providers = [],
+        protected ?float $deadline = null
     ) {}
 
     public function isConfigured(): bool
@@ -60,6 +65,12 @@ class CascadeLanguageModelProvider implements LanguageModel
             $name = $entry['name'] ?? 'unknown';
             $provider = $entry['provider'];
 
+            $secondsLeft = $this->deadline === null ? null : $this->deadline - microtime(true);
+            if ($secondsLeft !== null && $secondsLeft < self::MIN_CALL_SECONDS) {
+                $lastException ??= new RuntimeException('Batas waktu AI untuk permintaan ini habis.');
+                break;
+            }
+
             $attempted[] = $name;
 
             try {
@@ -70,6 +81,11 @@ class CascadeLanguageModelProvider implements LanguageModel
                 }
                 if ($hasFallback && ! isset($providerOptions['max_attempts'])) {
                     $providerOptions['max_attempts'] = 1;
+                }
+                if ($secondsLeft !== null) {
+                    // Bawaan penyedia adalah 2 percobaan, jadi sisa waktu dibagi agar totalnya tetap cukup.
+                    $perAttempt = (int) floor($secondsLeft / max(1, (int) ($providerOptions['max_attempts'] ?? 2)));
+                    $providerOptions['timeout'] = max(1, min((int) $providerOptions['timeout'], $perAttempt));
                 }
 
                 $startTime = microtime(true);

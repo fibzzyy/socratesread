@@ -26,6 +26,6 @@ class LearningActivity extends Model
     }
     public function document(): BelongsTo
     {
-        return $this->belongsTo(Document::class);
+        return $this->belongsTo(Document::class)->withTrashed(); // Riwayat dan XP tetap terbaca setelah bacaan dihapus.
     }
 }

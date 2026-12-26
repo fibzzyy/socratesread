@@ -58,6 +58,9 @@
 
             <div class="passage-content reading-canvas" data-reading-text data-reading-scroll-container>
                 <p class="section-overline">{{ mb_strtoupper($document->category) }} · BACAAN PILIHAN</p>
+                @if ($document->material_notice === \App\Models\Document::NOTICE_AI_EXPANDED)
+                    <p class="mb-3 text-xs font-semibold text-amber-700">Penjelasan bacaan ini dikembangkan AI dari slide guru. Tanyakan gurumu bila ada yang meragukan.</p>
+                @endif
                 <h2 id="passage-title">{{ $document->title }}</h2>
                 @php
                     $excerptClean = trim((string) $document->excerpt);
@@ -707,8 +710,8 @@ Bagian mana yang menarik atau membingungkan bagimu? Tanyakan gagasan utama, cari
                 headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrfToken, 'Accept': 'application/json' },
                 body: JSON.stringify({ session_id: sessionId, progress: 100 }),
             });
-            if (!response.ok) throw new Error('Progres belum berhasil disimpan. Coba lagi.');
-            result = await response.json();
+            result = await response.json().catch(() => null);
+            if (!response.ok || !result) throw new Error(response.status === 422 && result?.message ? result.message : 'Progres belum berhasil disimpan. Coba lagi.');
         } catch (error) {
             if (toastEl) toastEl.textContent = error.message;
             completeBtn.disabled = false;

@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Teacher;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Support\SpreadsheetCell;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -82,11 +83,11 @@ class ExportController extends Controller
 
                 fputcsv($handle, [
                     $index++,
-                    $student->name,
-                    $student->email,
-                    $student->school_origin ?: '-',
+                    SpreadsheetCell::text($student->name),
+                    SpreadsheetCell::text($student->email),
+                    SpreadsheetCell::text($student->school_origin) ?: '-',
                     $grade,
-                    $studentClasses->get($student->id, '-'),
+                    SpreadsheetCell::text($studentClasses->get($student->id)) ?: '-',
                     $student->session_count,
                     $student->completed_count,
                     $student->average_progress . '%',

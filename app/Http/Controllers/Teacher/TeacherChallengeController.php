@@ -11,6 +11,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class TeacherChallengeController extends Controller
 {
@@ -136,7 +137,7 @@ class TeacherChallengeController extends Controller
         abort_unless($document->uploaded_by === auth()->id(), 403);
 
         $data = $request->validate([
-            'challenges' => ['nullable', 'array'],
+            'challenges' => ['nullable', 'array', 'max:20'],
             'challenges.*.type' => ['required', 'in:essay,multiple_choice'],
             'challenges.*.question' => ['required', 'string', 'max:2000'],
             'challenges.*.context' => ['nullable', 'string', 'max:1000'],
@@ -153,6 +154,18 @@ class TeacherChallengeController extends Controller
         ]);
 
         $rawChallenges = $data['challenges'] ?? [];
+        foreach ($rawChallenges as $index => $item) {
+            if ($item['type'] !== 'multiple_choice') {
+                continue;
+            }
+            $filled = array_filter($item['options'] ?? [], fn ($text): bool => trim((string) $text) !== '');
+            $key = strtoupper(trim((string) ($item['correct_answer'] ?? '')));
+            if (count($filled) < 2 || ! isset($filled[$key])) {
+                throw ValidationException::withMessages([
+                    "challenges.{$index}.correct_answer" => 'Soal nomor '.((int) $index + 1).' perlu minimal 2 opsi dan kunci yang menunjuk opsi terisi.',
+                ]);
+            }
+        }
         $analyzedChallenges = $processor->analyzeTeacherChallenges(
             (string) $document->body,
             (string) $document->title,
@@ -161,7 +174,8 @@ class TeacherChallengeController extends Controller
         );
 
         $created = DB::transaction(function () use ($document, $analyzedChallenges, $processor) {
-            $document->teacherChallenges()->delete();
+            // Soal yang tidak berubah mempertahankan id-nya, karena draf jawaban siswa merujuk ke id itu.
+            $existing = $document->teacherChallenges()->lockForUpdate()->get()->keyBy(fn (TeacherChallenge $tc) => $this->identityOf($tc->toArray()));
             $savedItems = collect();
 
             foreach ($analyzedChallenges as $index => $item) {
@@ -177,19 +191,27 @@ class TeacherChallengeController extends Controller
                         : ($processor->findBestExcerptForQuestion((string) $document->body, (string) $document->title, $questionText, (string) $rubricText) ?: null);
                 }
 
-                $savedItems->push($document->teacherChallenges()->create([
+                $attributes = [
                     'sequence' => $index + 1,
                     'type' => $item['type'],
                     'question' => $questionText,
                     'context' => isset($item['context']) && trim((string) $item['context']) !== '' ? trim((string) $item['context']) : null,
                     'options' => $item['type'] === 'multiple_choice' ? ($item['options'] ?? null) : null,
-                    'correct_answer' => $item['type'] === 'multiple_choice' ? strtoupper(trim((string) ($item['correct_answer'] ?? 'A'))) : null,
+                    'correct_answer' => $item['type'] === 'multiple_choice' ? strtoupper(trim((string) $item['correct_answer'])) : null,
                     'rubric' => $rubricText,
                     'reference_excerpt' => $excerptText,
                     'difficulty' => $diff,
                     'difficulty_weight' => $weight,
-                ]));
+                ];
+
+                $kept = $existing->pull($this->identityOf($attributes));
+                if ($kept) {
+                    $kept->update($attributes);
+                }
+                $savedItems->push($kept ?? $document->teacherChallenges()->create($attributes));
             }
+
+            $document->teacherChallenges()->whereKeyNot($savedItems->pluck('id')->all())->delete();
 
             return $savedItems;
         });
@@ -225,6 +247,19 @@ class TeacherChallengeController extends Controller
         }
 
         return back()->with('status', 'Tantangan guru berhasil diperbarui.');
+    }
+
+    /** Pilihan ganda dianggap soal baru bila opsi atau kuncinya berubah, supaya draf lama tidak memakai kunci lama. */
+    private function identityOf(array $challenge): string
+    {
+        $parts = [$challenge['type'], trim((string) $challenge['question'])];
+        if ($challenge['type'] === 'multiple_choice') {
+            $options = $challenge['options'] ?? [];
+            ksort($options);
+            array_push($parts, json_encode($options), (string) $challenge['correct_answer']);
+        }
+
+        return sha1(implode('|', $parts));
     }
 
     public function destroy(Document $document, TeacherChallenge $challenge): RedirectResponse|JsonResponse

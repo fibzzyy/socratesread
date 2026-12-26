@@ -15,6 +15,7 @@ use App\Http\Controllers\Student\QuizController;
 use App\Http\Controllers\Student\ReadingController;
 use App\Http\Controllers\Student\StudentTeacherChallengeController;
 use App\Http\Controllers\Teacher\DocumentController;
+use App\Http\Controllers\Teacher\ChallengeReviewController;
 use App\Http\Controllers\Teacher\ClassroomController;
 use App\Http\Controllers\Teacher\ExportController;
 use App\Http\Controllers\Teacher\StudentDetailController;
@@ -52,16 +53,19 @@ $serveImage = function (?string $path) {
     abort_unless($path && $type && $disk->exists($path), 404);
 
     return response()->file($disk->path($path), [
-        'Cache-Control' => 'public, max-age=86400',
+        'Cache-Control' => 'private, max-age=86400',
         'Content-Type' => $type,
         'X-Content-Type-Options' => 'nosniff',
     ]);
 };
 
-Route::get('/avatar/{user}', fn (\App\Models\User $user) => $serveImage($user->avatar_path))->name('avatar');
-Route::get('/cover/{user}', fn (\App\Models\User $user) => $serveImage($user->cover_path))->name('cover');
+Route::middleware(['auth', 'signed:relative'])->group(function () use ($serveImage) {
+    Route::get('/avatar/{user}', fn (\App\Models\User $user) => $serveImage($user->avatar_path))->name('avatar');
+    Route::get('/cover/{user}', fn (\App\Models\User $user) => $serveImage($user->cover_path))->name('cover');
+});
 
 Route::get('/', \App\Http\Controllers\LandingPageController::class)->name('home');
+Route::view('/privacy', 'privacy')->name('privacy');
 
 Route::middleware('auth')->group(function () {
     Route::get('/notifications/{notification}/open', [NotificationController::class, 'open'])->name('notifications.open');
@@ -70,16 +74,16 @@ Route::middleware('auth')->group(function () {
     Route::get('/profile', [ProfileController::class, 'show'])->name('profile');
     Route::get('/settings/profile', [ProfileController::class, 'edit'])->name('settings.profile');
     Route::put('/settings/profile', [ProfileController::class, 'update'])->name('settings.profile.update');
-    Route::put('/settings/password', [ProfileController::class, 'updatePassword'])->name('settings.password.update');
-    Route::put('/settings/email', [ProfileController::class, 'updateEmail'])->name('settings.email.update');
-    Route::post('/settings/email/verify-otp', [ProfileController::class, 'verifyEmailOtp'])->middleware('throttle:6,1')->name('settings.email.verify');
-    Route::post('/settings/email/resend-otp', [ProfileController::class, 'resendEmailOtp'])->middleware('throttle:6,1')->name('settings.email.resend');
+    Route::put('/settings/password', [ProfileController::class, 'updatePassword'])->middleware('throttle:6,1,settings-password')->name('settings.password.update');
+    Route::put('/settings/email', [ProfileController::class, 'updateEmail'])->middleware('throttle:6,1,settings-email')->name('settings.email.update');
+    Route::post('/settings/email/verify-otp', [ProfileController::class, 'verifyEmailOtp'])->middleware('throttle:10,1,settings-email-otp')->name('settings.email.verify');
+    Route::post('/settings/email/resend-otp', [ProfileController::class, 'resendEmailOtp'])->middleware('throttle:6,1,settings-email')->name('settings.email.resend');
     Route::post('/settings/email/cancel-otp', [ProfileController::class, 'cancelEmailOtp'])->name('settings.email.cancel');
 });
 
 Route::middleware(['auth', 'role:student'])->group(function () {
     Route::get('/classrooms', [ClassroomEnrollmentController::class, 'index'])->name('classrooms.index');
-    Route::post('/classrooms/join', [ClassroomEnrollmentController::class, 'store'])->middleware('throttle:6,1')->name('classrooms.join');
+    Route::post('/classrooms/join', [ClassroomEnrollmentController::class, 'store'])->middleware('throttle:6,1,classroom-join')->name('classrooms.join');
     Route::get('/reading/{document?}', [ReadingController::class, 'show'])->whereNumber('document')->name('reading');
     Route::post('/reading/{document}/start', [ReadingController::class, 'startChallenge'])->whereNumber('document')->name('reading.start');
     Route::post('/reading/progress', [ReadingController::class, 'updateProgress'])->name('reading.progress');
@@ -91,7 +95,7 @@ Route::middleware(['auth', 'role:student'])->group(function () {
     Route::get('/quiz', [QuizController::class, 'index'])->name('quiz.index');
     Route::get('/quiz/timed/{document?}', [QuizController::class, 'timed'])->whereNumber('document')->name('quiz.timed');
     Route::get('/quiz/practice/{document?}', [QuizController::class, 'practice'])->whereNumber('document')->name('quiz.practice');
-    Route::post('/quiz/draft', [QuizController::class, 'saveDraft'])->middleware('throttle:60,1')->name('quiz.draft');
+    Route::post('/quiz/draft', [QuizController::class, 'saveDraft'])->middleware('throttle:60,1,quiz-draft')->name('quiz.draft');
     Route::post('/quiz/submit', [QuizController::class, 'submit'])->name('quiz.submit');
     Route::post('/quiz/retry', [QuizController::class, 'retry'])->name('quiz.retry');
     Route::get('/progress', ProgressController::class)->name('progress');
@@ -108,7 +112,7 @@ Route::middleware(['auth', 'role:teacher'])->prefix('teacher')->name('teacher.')
     Route::get('/classrooms', [ClassroomController::class, 'index'])->name('classrooms');
     Route::get('/classrooms/{classroom}/members', [ClassroomController::class, 'members'])->whereNumber('classroom')->name('classrooms.members');
     Route::delete('/classrooms/{classroom}/members/{student}', [ClassroomController::class, 'removeMember'])->whereNumber('classroom')->whereNumber('student')->name('classrooms.members.remove');
-    Route::post('/classrooms', [ClassroomController::class, 'store'])->middleware('throttle:5,1')->name('classrooms.store');
+    Route::post('/classrooms', [ClassroomController::class, 'store'])->middleware('throttle:5,1,classroom-store')->name('classrooms.store');
     Route::post('/classrooms/{classroom}/toggle-status', [ClassroomController::class, 'toggleStatus'])->name('classrooms.toggle-status');
     Route::get('/documents', [DocumentController::class, 'index'])->name('documents');
     Route::get('/documents/processing-status', [DocumentController::class, 'processingStatus'])->name('documents.processing_status');
@@ -129,5 +133,7 @@ Route::middleware(['auth', 'role:teacher'])->prefix('teacher')->name('teacher.')
     Route::post('/documents/{document}/challenges/analyze', [TeacherChallengeController::class, 'analyze'])->whereNumber('document')->middleware('throttle:ai-teacher-assist')->name('documents.challenges.analyze');
     Route::post('/documents/{document}/challenges/recommend-answer', [TeacherChallengeController::class, 'recommendAnswer'])->whereNumber('document')->middleware('throttle:ai-teacher-assist')->name('documents.challenges.recommend_answer');
     Route::post('/documents/{document}/challenges', [TeacherChallengeController::class, 'store'])->whereNumber('document')->name('documents.challenges.store');
+    Route::get('/documents/{document}/students/{student}/challenge-review', [ChallengeReviewController::class, 'show'])->whereNumber('document')->whereNumber('student')->name('challenge_review.show');
+    Route::patch('/documents/{document}/students/{student}/challenge-review', [ChallengeReviewController::class, 'update'])->whereNumber('document')->whereNumber('student')->name('challenge_review.update');
     Route::delete('/documents/{document}/challenges/{challenge}', [TeacherChallengeController::class, 'destroy'])->whereNumber('document')->name('documents.challenges.destroy');
 });

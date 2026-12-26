@@ -124,6 +124,8 @@ class ClassroomEnrollmentTest extends TestCase
             'entry_grade' => 10,
             'password' => 'SocratesRead123',
             'password_confirmation' => 'SocratesRead123',
+            'terms' => '1',
+            'guardian_consent' => '1',
         ])->assertRedirect(route('verification.otp'));
 
         $this->assertDatabaseHas('users', [
@@ -146,6 +148,8 @@ class ClassroomEnrollmentTest extends TestCase
             'entry_grade' => 11,
             'password' => 'SocratesRead123',
             'password_confirmation' => 'SocratesRead123',
+            'terms' => '1',
+            'guardian_consent' => '1',
         ])->assertRedirect(route('verification.otp'));
 
         $this->assertDatabaseHas('users', [

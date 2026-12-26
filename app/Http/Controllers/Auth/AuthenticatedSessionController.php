@@ -5,15 +5,16 @@ namespace App\Http\Controllers\Auth;
 use App\Http\Controllers\Controller;
 use App\Mail\VerifyEmailOtpMail;
 use App\Models\User;
+use App\Services\OtpAttemptLimiter;
 use App\Support\ClassroomJoinRedirect;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
@@ -31,7 +32,7 @@ class AuthenticatedSessionController extends Controller
         return redirect()->route(auth()->user()->role === 'teacher' ? 'teacher.dashboard' : 'dashboard');
     }
 
-    public function store(Request $request): RedirectResponse
+    public function store(Request $request, OtpAttemptLimiter $otpAttemptLimiter): RedirectResponse
     {
         $credentials = $request->validate([
             'email' => ['required', 'email'],
@@ -49,23 +50,23 @@ class AuthenticatedSessionController extends Controller
             ]);
         }
 
+        // Pesannya sama dengan kata sandi salah agar tidak menunjukkan akun mana yang dikunci.
+        if ($user->isLockedSampleAccount($credentials['password'])) {
+            throw ValidationException::withMessages([
+                'email' => 'Email atau kata sandi tidak cocok.',
+            ]);
+        }
+
         // Cek apakah email sudah diverifikasi dengan OTP
         if ($user->email_verified_at === null) {
-            $otp = sprintf('%06d', random_int(100000, 999999));
-            $user->update([
-                'otp_code' => $otp,
-                'otp_expires_at' => now()->addMinutes(15),
-            ]);
-            Cache::forget("otp:attempts:email_verify:{$user->id}");
+            $otp = $user->issueOtp();
+            $otpAttemptLimiter->clear("email_verify:{$user->id}");
 
             try {
                 Mail::to($user->email)->send(new VerifyEmailOtpMail($user, $otp));
             } catch (\Throwable $e) {
                 Log::error('Gagal mengirim email OTP login: ' . $e->getMessage());
-                $user->update([
-                    'otp_code' => null,
-                    'otp_expires_at' => null,
-                ]);
+                $user->clearOtp();
 
                 return back()
                     ->withInput($request->only('email'))
@@ -101,7 +102,7 @@ class AuthenticatedSessionController extends Controller
             $attributes = $role === 'teacher'
                 ? [
                     'name' => 'Budi Raharjo, M.Pd.',
-                    'password' => Hash::make('password123'),
+                    'password' => Str::random(40),
                     'role' => 'teacher',
                     'school_origin' => 'SMA Negeri 1 Jakarta',
                     'nip_nuptk' => '198503152010011002',
@@ -111,7 +112,7 @@ class AuthenticatedSessionController extends Controller
                 ]
                 : [
                     'name' => 'Aulia Pratama',
-                    'password' => Hash::make('password123'),
+                    'password' => Str::random(40),
                     'role' => 'student',
                     'school_origin' => 'SMA Negeri 1 Jakarta',
                     'nip_nuptk' => null,

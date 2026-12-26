@@ -33,16 +33,22 @@ class AppServiceProvider extends ServiceProvider
 
         $this->app->bind(LanguageModel::class, function () {
             $provider = config('ai.provider', 'cascade');
+            $gemini = ['name' => 'Gemini (Utama)', 'provider' => $this->app->make(GeminiLanguageModelProvider::class)];
+            $openRouter = ['name' => 'OpenRouter (Cadangan)', 'provider' => $this->app->make(OpenRouterResponsesProvider::class)];
 
-            return match ($provider) {
-                'openrouter' => $this->app->make(OpenRouterResponsesProvider::class),
-                'gemini' => $this->app->make(GeminiLanguageModelProvider::class),
-                'cascade' => new CascadeLanguageModelProvider([
-                    ['name' => 'Gemini (Utama)', 'provider' => $this->app->make(GeminiLanguageModelProvider::class)],
-                    ['name' => 'OpenRouter (Cadangan)', 'provider' => $this->app->make(OpenRouterResponsesProvider::class)],
-                ]),
+            $providers = match ($provider) {
+                'openrouter' => [$openRouter],
+                'gemini' => [$gemini],
+                'cascade' => [$gemini, $openRouter],
                 default => throw new RuntimeException("AI provider [{$provider}] is not supported."),
             };
+
+            // Hosting memutus permintaan pada 60 detik; sisakan waktu untuk nilai cadangan dan penyimpanan.
+            $deadline = $this->app->runningInConsole()
+                ? null
+                : (float) request()->server('REQUEST_TIME_FLOAT', microtime(true)) + (int) config('ai.request_budget_seconds', 45);
+
+            return new CascadeLanguageModelProvider($providers, $deadline);
         });
     }
 
@@ -102,17 +108,28 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('ai-student-coach', function (Request $request) use ($keyFor, $jsonOrStandard429) {
             $key = $keyFor($request);
 
-            return Limit::perMinute(6)
-                ->by('ai-student-coach-min:'.$key)
-                ->response($jsonOrStandard429('Terlalu banyak permintaan ke Socrates Coach. Tunggu sebentar sebelum mencoba lagi.'));
+            return [
+                Limit::perMinute(6)
+                    ->by('ai-student-coach-min:'.$key)
+                    ->response($jsonOrStandard429('Terlalu banyak permintaan ke Socrates Coach. Tunggu sebentar sebelum mencoba lagi.')),
+                // Pertanyaan yang gagal tidak memotong kuota siswa, jadi percobaannya tetap perlu batas sendiri.
+                Limit::perDay(2 * (int) config('ai.limits.requests_per_day', 30))
+                    ->by('ai-student-coach-day:'.$key)
+                    ->response($jsonOrStandard429('Batas harian Tutor AI tercapai. Silakan coba lagi besok.')),
+            ];
         });
 
         RateLimiter::for('ai-student-eval', function (Request $request) use ($keyFor, $jsonOrStandard429) {
             $key = $keyFor($request);
 
-            return Limit::perMinute(10)
-                ->by('ai-student-eval-min:'.$key)
-                ->response($jsonOrStandard429('Terlalu banyak permintaan evaluasi AI. Tunggu beberapa detik sebelum mencoba lagi.'));
+            return [
+                Limit::perMinute(10)
+                    ->by('ai-student-eval-min:'.$key)
+                    ->response($jsonOrStandard429('Terlalu banyak permintaan evaluasi AI. Tunggu beberapa detik sebelum mencoba lagi.')),
+                Limit::perDay((int) config('ai.limits.student_eval_per_day', 150))
+                    ->by('ai-student-eval-day:'.$key)
+                    ->response($jsonOrStandard429('Batas harian pemeriksaan jawaban tercapai. Silakan lanjutkan besok.')),
+            ];
         });
 
         RateLimiter::for('ai-teacher-heavy', function (Request $request) use ($keyFor, $jsonOrStandard429) {
@@ -123,7 +140,7 @@ class AppServiceProvider extends ServiceProvider
                     ->by('ai-teacher-heavy-min:'.$key)
                     ->response($jsonOrStandard429('Terlalu banyak permintaan pemrosesan AI per menit. Tunggu sebentar sebelum mencoba lagi.')),
                 Limit::perDay((int) config('ai.limits.teacher_heavy_per_day', 20))
-                    ->by('ai-teacher-heavy-day:'.$key)
+                    ->by('ai-teacher-heavy-day:'.$request->route()?->getName().':'.$key)
                     ->response($jsonOrStandard429('Batas harian pemrosesan dokumen AI telah tercapai. Silakan coba lagi besok.')),
             ];
         });

@@ -16,6 +16,13 @@ class LlmRubricEvaluator
     /** Nilai tertinggi untuk jawaban yang menyalin teks bacaan, di jalur LLM maupun cadangan. */
     private const COPIED_MAX_SCORE = 55;
 
+    /** Rumus cadangan hanya mencocokkan kata dan tidak tahu benar-salahnya kalimat, jadi tidak memberi nilai tertinggi. */
+    private const FALLBACK_MAX_SCORE = 80;
+
+    /** Di bawah cakupan kunci jawaban ini, rumus cadangan paling tinggi memberi nilai "sebagian benar". */
+    private const FALLBACK_MIN_KEY_COVERAGE = 0.35;
+    private const FALLBACK_PARTIAL_MAX_SCORE = 60;
+
     public function __construct(
         protected LanguageModel $languageModel,
         protected AnswerHighlightService $highlightService
@@ -268,7 +275,11 @@ INSTRUCTIONS;
             if ($wordCount >= 25 || $hasEvidence) {
                 $base += 3;
             }
-            $score = $isCopied ? self::COPIED_MAX_SCORE : min(100, max(72, $base));
+            $score = match (true) {
+                $isCopied => self::COPIED_MAX_SCORE,
+                trim((string) $question->hint) !== '' && $keyCoverage < self::FALLBACK_MIN_KEY_COVERAGE => self::FALLBACK_PARTIAL_MAX_SCORE,
+                default => min(self::FALLBACK_MAX_SCORE, max(72, $base)),
+            };
             $level = $this->determineLevel($score);
             $matchedSpans = $this->highlightService->extractMatchedSpans(
                 $answerText,
@@ -276,25 +287,19 @@ INSTRUCTIONS;
                 $document
             );
 
-            $focusHighlight = ! empty($matchedSpans)
-                ? \Illuminate\Support\Str::limit(trim(preg_replace('/\s+/u', ' ', $matchedSpans[0]) ?? ''), 110, '...')
-                : implode(', ', array_slice($matchedConcepts, 0, 5));
-
             if ($isCopied) {
                 $feedback = 'Isi jawaban sesuai materi, tetapi sebagian besar disalin langsung dari bacaan. Tulis ulang dengan kata-katamu sendiri agar pemahamanmu terlihat.';
-            } elseif ($score >= 85) {
-                $feedback = 'Penjelasan Anda sangat baik. Anda berhasil menangkap esensi pembahasan materi'
-                    . ($focusHighlight !== '' ? ' ("' . $focusHighlight . '")' : '')
-                    . ' melalui parafrase dengan bahasa Anda sendiri secara tepat dan selaras.';
+            } elseif ($score <= self::FALLBACK_PARTIAL_MAX_SCORE) {
+                $feedback = 'Jawabanmu menyentuh sebagian gagasan materi. Lengkapi dengan poin penting lain dari kunci jawaban.';
             } else {
-                $feedback = 'Penjelasan Anda sudah tepat dan selaras dengan pembahasan materi'
-                    . (! empty($matchedConcepts) ? ' mengenai ' . implode(', ', array_slice($matchedConcepts, 0, 4)) : '')
-                    . ', meskipun detail pendukungnya masih dapat diperkuat.';
+                $feedback = 'Jawabanmu memuat gagasan yang sesuai dengan materi'
+                    . (! empty($matchedConcepts) ? ', antara lain ' . implode(', ', array_slice($matchedConcepts, 0, 4)) : '')
+                    . '.';
             }
         }
 
         // Tanpa LLM, kecocokan kata kunci tidak membuktikan pemahaman bila jawaban bukan kalimat.
-        if ($score > 40 && $wordCount >= 6 && ! $this->hasSentenceStructure($answerText)) {
+        if ($score > 40 && $wordCount >= 6 && ! $this->hasSentenceStructure($answerText, $wordCount)) {
             $score = 40;
             $level = $this->determineLevel($score);
             $feedback = 'Jawabanmu masih berupa kumpulan kata kunci. Susun menjadi kalimat utuh yang menjelaskan hubungan antarkonsep.';
@@ -346,9 +351,10 @@ INSTRUCTIONS;
         return trim($neutralized);
     }
 
-    protected function hasSentenceStructure(string $answer): bool
+    /** Satu kata penghubung di antara puluhan kata kunci belum membentuk kalimat, jadi jumlahnya ikut dihitung. */
+    protected function hasSentenceStructure(string $answer, int $wordCount): bool
     {
-        return (bool) preg_match('/\b(yang|karena|sebab|akibat\w*|sehingga|maka|agar|supaya|jika|kalau|bila|ketika|saat|adalah|ialah|merupakan|dan|atau|tetapi|tapi|namun|untuk|dengan|dari|di|ke|pada|dalam|oleh|itu|ini|tidak|bukan|bahwa|sebagai|dapat|bisa|akan|jadi|menjadi|the|an?|is|are|was|were|of|to|and|or|because|so|when|if|in|that|it)\b/iu', $answer);
+        return preg_match_all('/\b(yang|karena|sebab|akibat\w*|sehingga|maka|agar|supaya|jika|kalau|bila|ketika|saat|adalah|ialah|merupakan|dan|atau|tetapi|tapi|namun|untuk|dengan|dari|di|ke|pada|dalam|oleh|itu|ini|tidak|bukan|bahwa|sebagai|dapat|bisa|akan|jadi|menjadi|the|an?|is|are|was|were|of|to|and|or|because|so|when|if|in|that|it)\b/iu', $answer) >= max(1, (int) ceil($wordCount / 12));
     }
 
     protected function determineLevel(int $score): string

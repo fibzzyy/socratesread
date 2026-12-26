@@ -10,6 +10,15 @@ use Illuminate\Support\Str;
 
 abstract class TestCase extends BaseTestCase
 {
+    /** Memberi akun kode OTP tertentu, disimpan sebagai sidik seperti di aplikasi. */
+    protected function giveOtp(User $user, string $otp): void
+    {
+        $user->update([
+            'otp_code' => hash_hmac('sha256', $user->id.'|'.$otp, (string) config('app.key')),
+            'otp_expires_at' => now()->addMinutes(15),
+        ]);
+    }
+
     /** Bacaan terbit milik guru dari sekolah tertentu. */
     protected function publishedDocument(string $school = 'SMAN 1 Jakarta', string $category = 'Biologi'): Document
     {

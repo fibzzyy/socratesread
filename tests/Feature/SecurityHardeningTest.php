@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Mail\VerifyEmailOtpMail;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Auth;
@@ -24,7 +25,14 @@ class SecurityHardeningTest extends TestCase
             'entry_grade' => 10,
             'password' => $password,
             'password_confirmation' => $password,
+            'terms' => '1',
+            'guardian_consent' => '1',
         ])->assertRedirect(route('verification.otp'));
+    }
+
+    private function lastOtp(): string
+    {
+        return Mail::sent(VerifyEmailOtpMail::class)->last()->otp;
     }
 
     /** Mengembalikan isi sesi lalu mengosongkannya, seolah browser berganti. */
@@ -45,7 +53,7 @@ class SecurityHardeningTest extends TestCase
 
         $this->register('sandi-korban');
         $this->get('/verify-otp')->assertOk();
-        $this->post('/verify-otp', ['otp' => User::first()->otp_code])->assertRedirect(route('dashboard'));
+        $this->post('/verify-otp', ['otp' => $this->lastOtp()])->assertRedirect(route('dashboard'));
         $this->post('/logout');
         $this->switchBrowser();
 
@@ -64,7 +72,7 @@ class SecurityHardeningTest extends TestCase
         $this->register('sandi-penyerang');
         $this->switchBrowser();
 
-        $this->withSession($victim)->post('/verify-otp', ['otp' => User::first()->otp_code])->assertRedirect(route('login'));
+        $this->withSession($victim)->post('/verify-otp', ['otp' => $this->lastOtp()])->assertRedirect(route('login'));
 
         $this->assertGuest();
         $this->assertNull(User::first()->email_verified_at);
@@ -94,10 +102,12 @@ class SecurityHardeningTest extends TestCase
         Storage::disk('public')->put('covers/lama.html', '<!DOCTYPE html>');
         $user = User::factory()->create(['role' => 'student', 'avatar_path' => 'avatars/lama.png', 'cover_path' => 'covers/lama.html']);
 
-        $this->get(route('avatar', $user))
+        $this->get($user->avatarUrl())->assertRedirect(route('login'));
+        $this->actingAs($user)->get(route('avatar', $user))->assertForbidden();
+        $this->get($user->avatarUrl())
             ->assertOk()
             ->assertHeader('Content-Type', 'image/png')
             ->assertHeader('X-Content-Type-Options', 'nosniff');
-        $this->get(route('cover', $user))->assertNotFound();
+        $this->get($user->coverUrl())->assertNotFound();
     }
 }

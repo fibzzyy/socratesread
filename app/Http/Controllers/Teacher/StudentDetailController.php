@@ -30,10 +30,10 @@ class StudentDetailController extends Controller
         }
 
         $sessions = ReadingSession::query()
-            ->with(['document' => fn ($q) => $q->select('id', 'title', 'category', 'target_grade', 'estimated_minutes')])
+            ->with(['document' => fn ($q) => $q->withTrashed()->select('id', 'title', 'category', 'target_grade', 'estimated_minutes')])
             ->withCount('answers')
             ->where('user_id', $student->id)
-            ->whereHas('document', fn ($q) => $q->where('uploaded_by', $teacherId))
+            ->whereHas('document', fn ($q) => $q->withTrashed()->where('uploaded_by', $teacherId))
             ->latest('updated_at')
             ->get();
 

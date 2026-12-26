@@ -42,6 +42,16 @@ class GeminiLanguageModelProvider implements LanguageModel
 
         $payload = [
             'contents' => $contents,
+            // Penggunanya anak sekolah, jadi saringan tidak mengikuti bawaan model.
+            'safetySettings' => array_map(
+                static fn (string $category): array => ['category' => $category, 'threshold' => 'BLOCK_MEDIUM_AND_ABOVE'],
+                [
+                    'HARM_CATEGORY_HARASSMENT',
+                    'HARM_CATEGORY_HATE_SPEECH',
+                    'HARM_CATEGORY_SEXUALLY_EXPLICIT',
+                    'HARM_CATEGORY_DANGEROUS_CONTENT',
+                ]
+            ),
         ];
 
         if (trim($instructions) !== '') {
@@ -87,6 +97,12 @@ class GeminiLanguageModelProvider implements LanguageModel
                 $response = $http->post($endpoint, $payload);
 
                 if ($response->successful()) {
+                    $finishReason = (string) $response->json('candidates.0.finishReason', '');
+                    $blockReason = (string) $response->json('promptFeedback.blockReason', '');
+                    if ($blockReason !== '' || in_array($finishReason, ['SAFETY', 'PROHIBITED_CONTENT', 'BLOCKLIST', 'SPII'], true)) {
+                        throw new RuntimeException('Gemini blocked the response: '.($blockReason ?: $finishReason).'.');
+                    }
+
                     $parts = $response->json('candidates.0.content.parts');
                     if (is_array($parts)) {
                         $combined = implode('', array_map(

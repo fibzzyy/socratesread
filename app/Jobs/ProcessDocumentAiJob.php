@@ -2,13 +2,13 @@
 
 namespace App\Jobs;
 
+use App\Exceptions\PdfDocumentRejected;
 use App\Models\Document;
 use App\Models\TeacherChallenge;
-use App\Models\User;
-use App\Notifications\InAppNotification;
 use App\Services\AI\CascadeLanguageModelProvider;
 use App\Services\AI\Contracts\LanguageModel;
 use App\Services\AI\DocumentAiProcessor;
+use App\Services\NewReadingNotifier;
 use App\Services\PdfTextExtractor;
 use App\Services\ReadingMaterialFormatter;
 use App\Services\TeacherChallengeScoringService;
@@ -19,11 +19,15 @@ use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 use Throwable;
 
 class ProcessDocumentAiJob implements ShouldQueue
 {
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
+
+    /** Lebih lama dari ini berarti proses sebelumnya mati di tengah jalan dan boleh diulang. */
+    private const STALE_AFTER_MINUTES = 6;
 
     public int $timeout = 300;
     public int $tries = 2;
@@ -54,15 +58,30 @@ class ProcessDocumentAiJob implements ShouldQueue
             return;
         }
 
-        $startTime = microtime(true);
-
-        try {
-            $document->update([
+        // Klaim atomik: dua proses bersamaan akan saling menghapus soal dan memakai kuota AI dua kali.
+        $claimed = Document::query()
+            ->whereKey($document->id)
+            ->where(fn ($query) => $query
+                ->whereNull('processing_status')
+                ->orWhere('processing_status', '!=', 'processing')
+                ->orWhere('updated_at', '<', now()->subMinutes(self::STALE_AFTER_MINUTES)))
+            ->update([
                 'processing_status' => 'processing',
                 'processing_progress' => 10,
                 'processing_step' => 'Ekstraksi teks slide & pembersihan halaman... [10%]',
                 'processing_error' => null,
+                'updated_at' => now(),
             ]);
+
+        if ($claimed === 0) {
+            Log::info("ProcessDocumentAiJob: Dokumen #{$document->id} sedang diproses oleh permintaan lain.");
+            return;
+        }
+
+        $document->refresh();
+        $startTime = microtime(true);
+
+        try {
 
             $pageStart = isset($this->options['page_start']) ? (int) $this->options['page_start'] : null;
             $pageEnd = isset($this->options['page_end']) ? (int) $this->options['page_end'] : null;
@@ -109,10 +128,12 @@ class ProcessDocumentAiJob implements ShouldQueue
             ]);
 
             $cleanedBody = ! empty($processed['cleaned_body']) ? (string) $processed['cleaned_body'] : $sourceText;
-            if ($isSparse && $aiProcessor->isSparseOutline($cleanedBody)) {
-                $cleanedBody = $formatter->expandSparseSlideOutline($cleanedBody, $title, $category);
-            }
             $cleanedBody = $formatter->format($cleanedBody);
+            $materialNotice = match (true) {
+                ! empty($processed['is_ai_expanded']) => Document::NOTICE_AI_EXPANDED,
+                $isSparse => Document::NOTICE_TOO_SHORT,
+                default => null,
+            };
 
             $excerpt = ! empty($processed['excerpt']) ? trim((string) $processed['excerpt']) : '';
             if ($excerpt === '' || str_ends_with($excerpt, '?') || preg_match('/^(?:apa|kapan|bagaimana|mengapa|apakah|siapakah)\b/iu', $excerpt)) {
@@ -131,6 +152,11 @@ class ProcessDocumentAiJob implements ShouldQueue
             $enableTeacherChallenges = isset($this->options['enable_teacher_challenges'])
                 ? (bool) $this->options['enable_teacher_challenges']
                 : true;
+            $teacherChallengeItems = match (true) {
+                ! $enableTeacherChallenges => [],
+                ! empty($processed['teacher_challenges']) && is_array($processed['teacher_challenges']) => $processed['teacher_challenges'],
+                default => $aiProcessor->generateTeacherChallengeSuggestions($cleanedBody, $title, (string) $document->category),
+            };
 
             $document->update([
                 'processing_progress' => 85,
@@ -144,9 +170,8 @@ class ProcessDocumentAiJob implements ShouldQueue
                 $excerpt,
                 $questions,
                 $quizQuestions,
-                $enableTeacherChallenges,
-                $processed,
-                $aiProcessor,
+                $teacherChallengeItems,
+                $materialNotice,
                 $formatter
             ): void {
                 $wordCount = preg_match_all('/[\p{L}\p{N}]+/u', $cleanedBody, $words) ? count($words[0]) : 1;
@@ -156,6 +181,7 @@ class ProcessDocumentAiJob implements ShouldQueue
                     'excerpt' => $excerpt,
                     'body' => $cleanedBody,
                     'estimated_minutes' => $estimatedMinutes,
+                    'material_notice' => $materialNotice,
                 ]);
 
                 // Hapus pertanyaan lama jika ada percobaan ulang
@@ -169,61 +195,58 @@ class ProcessDocumentAiJob implements ShouldQueue
                     $context = ! empty($q['context']) ? $formatter->restoreMissingSpaces((string) $q['context']) : null;
                     $document->questions()->create([
                         'sequence' => $q['sequence'] ?? ($idx + 1),
-                        'skill' => ! empty($q['skill']) ? (string) $q['skill'] : 'Pemahaman Konsep',
+                        'skill' => ! empty($q['skill']) ? Str::limit((string) $q['skill'], 80, '') : 'Pemahaman Konsep',
                         'prompt' => $prompt,
                         'context' => $context,
                         'hint' => $hint,
                     ]);
                 }
 
-                if ($enableTeacherChallenges) {
-                    $teacherChallengeItems = ! empty($processed['teacher_challenges']) && is_array($processed['teacher_challenges'])
-                        ? $processed['teacher_challenges']
-                        : $aiProcessor->generateTeacherChallengeSuggestions($cleanedBody, $title, (string) $document->category);
-
-                    foreach ($teacherChallengeItems as $tcIdx => $tc) {
-                        $difficulty = $tc['difficulty'] ?? 'medium';
-                        $questionText = $formatter->restoreMissingSpaces(! empty($tc['question']) ? (string) $tc['question'] : "Analisis gagasan kritis pada materi \"{$title}\"!");
-                        $rubric = $formatter->restoreMissingSpaces(! empty($tc['rubric']) ? (string) $tc['rubric'] : 'Analisis pemahaman mendalam, bukti dari teks, dan penalaran logis.');
-                        $refExcerpt = ! empty($tc['reference_excerpt']) ? $formatter->restoreMissingSpaces((string) $tc['reference_excerpt']) : null;
-                        $document->teacherChallenges()->create([
-                            'sequence' => $tcIdx + 1,
-                            'type' => $tc['type'] ?? 'essay',
-                            'question' => $questionText,
-                            'context' => null,
-                            'rubric' => $rubric,
-                            'reference_excerpt' => $refExcerpt,
-                            'difficulty' => $difficulty,
-                            'difficulty_weight' => $tc['difficulty_weight'] ?? TeacherChallenge::weightForDifficulty($difficulty),
-                        ]);
-                    }
+                foreach ($teacherChallengeItems as $tcIdx => $tc) {
+                    $difficulty = in_array($tc['difficulty'] ?? null, ['easy', 'medium', 'hard'], true) ? $tc['difficulty'] : 'medium';
+                    $questionText = $formatter->restoreMissingSpaces(! empty($tc['question']) ? (string) $tc['question'] : "Analisis gagasan kritis pada materi \"{$title}\"!");
+                    $rubric = $formatter->restoreMissingSpaces(! empty($tc['rubric']) ? (string) $tc['rubric'] : 'Analisis pemahaman mendalam, bukti dari teks, dan penalaran logis.');
+                    $refExcerpt = ! empty($tc['reference_excerpt']) ? $formatter->restoreMissingSpaces((string) $tc['reference_excerpt']) : null;
+                    $document->teacherChallenges()->create([
+                        'sequence' => $tcIdx + 1,
+                        'type' => $tc['type'] ?? 'essay',
+                        'question' => $questionText,
+                        'context' => null,
+                        'rubric' => $rubric,
+                        'reference_excerpt' => $refExcerpt,
+                        'difficulty' => $difficulty,
+                        'difficulty_weight' => $tc['difficulty_weight'] ?? TeacherChallenge::weightForDifficulty($difficulty),
+                    ]);
                 }
 
-                foreach ($quizQuestions as $idx => $qq) {
-                    $questionText = $formatter->restoreMissingSpaces(! empty($qq['question']) ? (string) $qq['question'] : "Pertanyaan pemahaman konsep materi \"{$title}\"");
-                    $rawOptions = is_array($qq['options'] ?? null) && count($qq['options']) >= 2 ? $qq['options'] : [
-                        ['key' => 'A', 'text' => 'Pernyataan benar sesuai konsep materi'],
-                        ['key' => 'B', 'text' => 'Pernyataan pelengkap konteks pembahasan'],
-                        ['key' => 'C', 'text' => 'Pernyataan kontras dari simpulan materi'],
-                        ['key' => 'D', 'text' => 'Pernyataan yang bertentangan dengan materi'],
-                    ];
+                $quizSequence = 0;
+                foreach ($quizQuestions as $qq) {
                     $cleanedOptions = [];
-                    foreach ($rawOptions as $opt) {
+                    foreach (is_array($qq['options'] ?? null) ? $qq['options'] : [] as $opt) {
                         $cleanedOptions[] = [
-                            'key' => (string) ($opt['key'] ?? 'A'),
+                            'key' => strtoupper(trim((string) ($opt['key'] ?? ''))),
                             'text' => $formatter->restoreMissingSpaces((string) ($opt['text'] ?? '')),
                         ];
                     }
-                    $explanation = ! empty($qq['explanation']) ? $formatter->restoreMissingSpaces((string) $qq['explanation']) : 'Pembahasan berdasarkan fakta dan konsep utama materi bacaan.';
+                    $correctAnswer = strtoupper(trim((string) ($qq['correct_answer'] ?? '')));
+
+                    // Butir tanpa soal, opsi, atau kunci yang cocok dibuang; menebak kunci akan merugikan siswa.
+                    if (empty($qq['question']) || count($cleanedOptions) < 2 || ! in_array($correctAnswer, array_column($cleanedOptions, 'key'), true)) {
+                        continue;
+                    }
+
                     $document->quizQuestions()->create([
-                        'sequence' => $qq['sequence'] ?? ($idx + 1),
-                        'question' => $questionText,
+                        'sequence' => ++$quizSequence,
+                        'question' => $formatter->restoreMissingSpaces((string) $qq['question']),
                         'options' => $cleanedOptions,
-                        'correct_answer' => ! empty($qq['correct_answer']) ? (string) $qq['correct_answer'] : 'A',
-                        'explanation' => $explanation,
+                        'correct_answer' => $correctAnswer,
+                        'explanation' => ! empty($qq['explanation']) ? $formatter->restoreMissingSpaces((string) $qq['explanation']) : 'Pembahasan berdasarkan fakta dan konsep utama materi bacaan.',
                     ]);
                 }
             });
+
+            // AI biasanya hanya memberi 10 butir; lengkapi di sini supaya halaman siswa tidak perlu memanggil AI.
+            $aiProcessor->ensureQuizQuestionsForDocument($document, $quizTargetCount);
 
             $durationMs = (int) round((microtime(true) - $startTime) * 1000);
             $usedProvider = $aiProcessor->getLastUsedProvider();
@@ -233,13 +256,13 @@ class ProcessDocumentAiJob implements ShouldQueue
                 'processing_progress' => 100,
                 'processing_step' => 'Siap dipelajari siswa! [Selesai]',
                 'processing_error' => null,
-                'ai_provider_used' => $usedProvider,
+                'ai_provider_used' => $usedProvider !== null ? Str::limit($usedProvider, 64, '') : null,
                 'ai_processing_time_ms' => $durationMs,
             ]);
 
             // Jika dokumen sudah dalam status published, beri tahu siswa
             if ($document->is_published) {
-                $this->notifyStudents($document);
+                app(NewReadingNotifier::class)->send($document);
             }
 
             Log::info("ProcessDocumentAiJob: Berhasil memproses dokumen #{$document->id} ({$durationMs}ms)", [
@@ -255,46 +278,20 @@ class ProcessDocumentAiJob implements ShouldQueue
                 'trace' => $e->getTraceAsString(),
             ]);
 
+            // Pesan teknis hanya masuk log; guru cukup melihat alasan yang bisa ditindaklanjuti.
+            $reason = $e instanceof PdfDocumentRejected
+                ? $e->getMessage()
+                : 'Terjadi gangguan saat memproses materi. Silakan coba lagi.';
+
             $document->update([
                 'processing_status' => 'failed',
                 'processing_progress' => 0,
-                'processing_step' => 'Gagal memproses materi: ' . $e->getMessage(),
-                'processing_error' => $e->getMessage(),
+                'processing_step' => Str::limit('Gagal memproses materi: '.$reason, 250),
+                'processing_error' => $reason,
                 'ai_processing_time_ms' => $durationMs,
             ]);
 
             throw $e;
-        }
-    }
-
-    protected function notifyStudents(Document $document): void
-    {
-        try {
-            $studentIds = DB::table('classroom_memberships')
-                ->join('teacher_classes', 'teacher_classes.id', '=', 'classroom_memberships.classroom_id')
-                ->join('users', 'users.id', '=', 'classroom_memberships.student_id')
-                ->where('teacher_classes.teacher_id', $document->uploaded_by)
-                ->where('teacher_classes.is_active', true)
-                ->where('users.role', 'student')
-                ->when($document->target_grade !== 'all', fn ($query) => $query->where(function ($gradeQuery) use ($document) {
-                    $gradeQuery->whereNull('teacher_classes.target_grade')
-                        ->orWhere('teacher_classes.target_grade', $document->target_grade);
-                }))
-                ->distinct()
-                ->pluck('classroom_memberships.student_id');
-
-            User::query()->whereIn('id', $studentIds)->get()->each(function (User $student) use ($document): void {
-                $student->notify(new InAppNotification(
-                    'Bacaan baru',
-                    'Guru mengunggah bacaan "'.$document->title.'".',
-                    route('reading', ['document' => $document->id], false),
-                ));
-            });
-        } catch (Throwable $exception) {
-            Log::warning('Document notifications could not be created.', [
-                'exception' => class_basename($exception),
-                'document_id' => $document->id,
-            ]);
         }
     }
 }

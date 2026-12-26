@@ -134,7 +134,7 @@
         </tr>
         <tr>
             <td colspan="{{ $colSpanTotal }}" class="title-sub">
-                {{ strtoupper($teacher->school_origin ?: 'SOCRATESREAD LEARNING PLATFORM') }}
+                {{ \App\Support\SpreadsheetCell::text(strtoupper($teacher->school_origin ?: 'SOCRATESREAD LEARNING PLATFORM')) }}
             </td>
         </tr>
         <tr><td colspan="{{ $colSpanTotal }}"></td></tr>
@@ -142,13 +142,13 @@
         <!-- Identitas Rekapitulasi (Header 1 Mapel & Header 2 Guru Pengajar) -->
         <tr>
             <td class="meta-label">Mata Pelajaran:</td>
-            <td colspan="2" class="meta-val font-bold">{{ $selectedCategory && $selectedCategory !== 'all' ? $selectedCategory : 'Semua Mata Pelajaran' }}</td>
+            <td colspan="2" class="meta-val font-bold">{{ $selectedCategory && $selectedCategory !== 'all' ? \App\Support\SpreadsheetCell::text($selectedCategory) : 'Semua Mata Pelajaran' }}</td>
             <td class="meta-label">Kelas / Rombel:</td>
-            <td colspan="{{ max(1, $colSpanTotal - 5) }}" class="meta-val font-bold">{{ $selectedClass ? $selectedClass->name . ' (' . $selectedClass->targetGradeLabel() . ')' : 'Semua Kelas' }}</td>
+            <td colspan="{{ max(1, $colSpanTotal - 5) }}" class="meta-val font-bold">{{ $selectedClass ? \App\Support\SpreadsheetCell::text($selectedClass->name) . ' (' . $selectedClass->targetGradeLabel() . ')' : 'Semua Kelas' }}</td>
         </tr>
         <tr>
             <td class="meta-label">Guru Pengajar:</td>
-            <td colspan="2" class="meta-val font-bold">{{ $teacher->name }}</td>
+            <td colspan="2" class="meta-val font-bold">{{ \App\Support\SpreadsheetCell::text($teacher->name) }}</td>
             <td class="meta-label">NIP / NUPTK:</td>
             <td colspan="{{ max(1, $colSpanTotal - 5) }}" class="meta-val font-bold">{{ $teacher->nip_nuptk ?: '—' }}</td>
         </tr>
@@ -196,7 +196,7 @@
                 @php($stu = $report['student'])
                 <tr>
                     <td class="text-center">{{ $idx + 1 }}</td>
-                    <td class="font-bold">{{ $stu->name }}</td>
+                    <td class="font-bold">{{ \App\Support\SpreadsheetCell::text($stu->name) }}</td>
                     <td class="text-nisn">{{ $stu->nisn ?: '—' }}</td>
                     @foreach ($documents as $doc)
                         @php($score = $report['scores'][$doc->id] ?? null)

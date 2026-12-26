@@ -36,7 +36,7 @@ Bagi guru, platform ini menyediakan ruang untuk mengunggah bahan bacaan digital 
 - **Tantangan Socrates**: Kuis pemahaman bertingkat mengacu pada taksonomi Bloom (C1 ingatan fakta hingga C5 evaluasi argumen).
 - **Evaluasi parafrasa instan**: Umpan balik langsung terhadap esai siswa untuk mengukur pemahaman konsep sekaligus mendeteksi kutipan salin-tempel yang terlalu mirip dengan teks sumber.
 - **Pencapaian dan lencana**: Sistem apresiasi belajar mencakup poin pengalaman (XP), lencana prestasi, dan papan peringkat antar-angkatan (kelas 10, 11, dan 12).
-- **Kelas saya**: Siswa dapat bergabung ke ruang kelas binaan guru menggunakan kode kelas 6 karakter.
+- **Kelas saya**: Siswa dapat bergabung ke ruang kelas binaan guru menggunakan kode kelas 8 karakter.
 - **Pusat notifikasi**: Pemberitahuan tugas baru, umpan balik tantangan, dan aktivitas kelas yang responsif di berbagai perangkat.
 </details>
 
@@ -61,7 +61,7 @@ SocratesRead menerapkan integrasi AI pada beberapa titik alur belajar:
 
 ### 1. Penyedia model bahasa
 Sistem mendukung dua penyedia API utama yang dapat dikonfigurasi melalui berkas lingkungan:
-- **Google Gemini API**: Menggunakan model `gemini-2.5-flash` untuk pemrosesan teks cepat dan ekstraksi intisari bacaan.
+- **Google Gemini API**: Menggunakan model `gemini-3.5-flash-lite` untuk pemrosesan teks cepat dan ekstraksi intisari bacaan.
 - **OpenRouter API**: Opsi alternatif untuk fleksibilitas pemilihan model.
 - **Fallback heuristik lokal**: Apabila koneksi internet offline atau kuota API habis, modul internal tetap dapat memproses bacaan dan memeriksa jawaban dasar secara deterministik tanpa membuat aplikasi terhenti.
 
@@ -158,10 +158,17 @@ Setelah database di-seed (`php artisan db:seed`), akun pengujian berikut siap di
 
 - **Akun Guru**:
   - Email: `guru.demo@socratesread.id`
-  - Kata sandi: `password123`
 - **Akun Siswa**:
   - Email: `siswa.demo@socratesread.id`
-  - Kata sandi: `password123`
+
+Isi `DEMO_INSTANT_LOGIN_ENABLED=true` di `.env`, lalu masuk lewat tombol demo di halaman login. Selama setelan itu mati, akun contoh ini tidak bisa dipakai masuk, termasuk dengan kata sandi bawaan seeder.
+
+### 6. Akun guru
+Pendaftaran guru lewat halaman web ditutup. Buat akun guru dengan perintah:
+
+```bash
+php artisan teacher:create
+```
 </details>
 
 ---
@@ -174,6 +181,6 @@ Seluruh pengujian unit dan fitur dapat dijalankan menggunakan perintah:
 php artisan test
 ```
 
-Proyek ini telah mencakup 146 pengujian otomatis yang memeriksa pipeline evaluasi AI, pembersihan materi bacaan, autentikasi multi-peran, manajemen tantangan guru, serta perhitungan gamifikasi.
+Pengujian otomatis memeriksa pipeline evaluasi AI, pembersihan materi bacaan, autentikasi multi-peran, manajemen tantangan guru, serta perhitungan gamifikasi.
 
 Bismillah lolos.

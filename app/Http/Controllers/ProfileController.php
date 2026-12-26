@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Mail\ChangeEmailOtpMail;
 use App\Models\User;
+use App\Services\OtpAttemptLimiter;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -20,8 +21,11 @@ use Illuminate\View\View;
 
 class ProfileController extends Controller
 {
-    private const EMAIL_CHANGE_MAX_ATTEMPTS = 5;
     private const EMAIL_CHANGE_TTL_MINUTES = 15;
+
+    public function __construct(
+        private readonly OtpAttemptLimiter $otpAttemptLimiter,
+    ) {}
 
     public function edit(Request $request): View
     {
@@ -40,7 +44,7 @@ class ProfileController extends Controller
 
         return view($view, [
             'user' => $user,
-            'isDemoAccount' => $this->isDemoAccount($user),
+            'isDemoAccount' => $user->isDemoAccount(),
             'pendingEmailChange' => $pendingEmailChange,
         ]);
     }
@@ -129,7 +133,7 @@ class ProfileController extends Controller
     public function updateEmail(Request $request): RedirectResponse
     {
         $user = $request->user();
-        if ($this->isDemoAccount($user)) {
+        if ($user->isDemoAccount()) {
             return redirect()->route('settings.profile')
                 ->withErrors(['email' => 'Alamat email akun demo tidak dapat diubah.']);
         }
@@ -173,7 +177,7 @@ class ProfileController extends Controller
     public function verifyEmailOtp(Request $request): RedirectResponse
     {
         $user = $request->user();
-        if ($this->isDemoAccount($user)) {
+        if ($user->isDemoAccount()) {
             return redirect()->route('settings.profile')
                 ->withErrors(['email_otp' => 'Alamat email akun demo tidak dapat diubah.']);
         }
@@ -199,23 +203,29 @@ class ProfileController extends Controller
                 ->withErrors(['email_otp' => 'Permintaan perubahan email telah kedaluwarsa. Silakan kirim ulang permintaan.']);
         }
 
-        if (! Hash::check($validated['email_otp'], $pending['otp_hash'])) {
-            $pending['attempts'] = (int) ($pending['attempts'] ?? 0) + 1;
+        $scope = "email_change:{$user->id}";
+        if ($this->otpAttemptLimiter->blocked($scope)) {
+            return redirect()->route('settings.profile')->withErrors(['email_otp' => OtpAttemptLimiter::BLOCKED_MESSAGE]);
+        }
 
-            if ($pending['attempts'] >= self::EMAIL_CHANGE_MAX_ATTEMPTS) {
+        if (! Hash::check($validated['email_otp'], $pending['otp_hash'])) {
+            $attempts = $this->otpAttemptLimiter->recordFailure($scope, self::EMAIL_CHANGE_TTL_MINUTES);
+
+            if ($attempts >= OtpAttemptLimiter::MAX_ATTEMPTS) {
                 Cache::forget($cacheKey);
+                $this->otpAttemptLimiter->clear($scope);
 
                 return redirect()->route('settings.profile')->withErrors([
                     'email_otp' => 'Terlalu banyak percobaan OTP yang salah (5 kali). Permintaan perubahan email dibatalkan.',
                 ]);
             }
 
-            Cache::put($cacheKey, $pending, max(1, $pending['expires_at'] - now()->timestamp));
-
             return redirect()->route('settings.profile')->withErrors([
-                'email_otp' => 'Kode OTP salah. Sisa percobaan: ' . (self::EMAIL_CHANGE_MAX_ATTEMPTS - $pending['attempts']) . '.',
+                'email_otp' => 'Kode OTP salah. Sisa percobaan: ' . (OtpAttemptLimiter::MAX_ATTEMPTS - $attempts) . '.',
             ]);
         }
+
+        $this->otpAttemptLimiter->clearAfterSuccess($scope);
 
         $emailTaken = User::where('email', $pending['email'])
             ->where('id', '!=', $user->id)
@@ -240,7 +250,7 @@ class ProfileController extends Controller
     public function resendEmailOtp(Request $request): RedirectResponse
     {
         $user = $request->user();
-        if ($this->isDemoAccount($user)) {
+        if ($user->isDemoAccount()) {
             return redirect()->route('settings.profile')
                 ->withErrors(['email_otp' => 'Alamat email akun demo tidak dapat diubah.']);
         }
@@ -287,7 +297,7 @@ class ProfileController extends Controller
     public function updatePassword(Request $request): RedirectResponse
     {
         $user = $request->user();
-        if ($this->isDemoAccount($user)) {
+        if ($user->isDemoAccount()) {
             return redirect()->route('settings.profile')
                 ->withErrors(['current_password' => 'Kata sandi akun demo tidak dapat diubah.']);
         }
@@ -308,17 +318,6 @@ class ProfileController extends Controller
         return redirect()->route('settings.profile')->with('status', 'Kata sandi berhasil diperbarui.');
     }
 
-    private function isDemoAccount(User $user): bool
-    {
-        return method_exists($user, 'isDemoAccount')
-            ? $user->isDemoAccount()
-            : in_array(
-                strtolower((string) $user->email),
-                config('auth.demo_accounts', ['guru.demo@socratesread.id', 'siswa.demo@socratesread.id']),
-                true
-            );
-    }
-
     private function emailChangeCacheKey(User $user): string
     {
         return "email_change_otp:{$user->id}";
@@ -326,13 +325,13 @@ class ProfileController extends Controller
 
     private function storePendingEmailChange(User $user, string $newEmail, string $otp): void
     {
+        $this->otpAttemptLimiter->clear("email_change:{$user->id}");
         Cache::put(
             $this->emailChangeCacheKey($user),
             [
                 'email' => $newEmail,
                 'otp_hash' => Hash::make($otp),
                 'expires_at' => now()->addMinutes(self::EMAIL_CHANGE_TTL_MINUTES)->timestamp,
-                'attempts' => 0,
             ],
             now()->addMinutes(self::EMAIL_CHANGE_TTL_MINUTES)
         );

@@ -165,6 +165,8 @@ class BrevoAndOtpSecurityTest extends TestCase
             'entry_grade' => 10,
             'password' => 'password123',
             'password_confirmation' => 'password123',
+            'terms' => '1',
+            'guardian_consent' => '1',
         ]);
 
         $response->assertRedirect(route('register'));
@@ -210,9 +212,8 @@ class BrevoAndOtpSecurityTest extends TestCase
             'email' => 'bruteforce-verify@example.test',
             'role' => 'student',
             'email_verified_at' => null,
-            'otp_code' => '123456',
-            'otp_expires_at' => now()->addMinutes(15),
         ]);
+        $this->giveOtp($user, '123456');
 
         for ($attempt = 1; $attempt <= 4; $attempt++) {
             $response = $this->withSession(['pending_user_id' => $user->id])
@@ -245,9 +246,8 @@ class BrevoAndOtpSecurityTest extends TestCase
         $user = User::factory()->create([
             'email' => 'bruteforce-reset@example.test',
             'role' => 'student',
-            'otp_code' => '654321',
-            'otp_expires_at' => now()->addMinutes(15),
         ]);
+        $this->giveOtp($user, '654321');
 
         for ($attempt = 1; $attempt <= 4; $attempt++) {
             $response = $this->withSession(['password_reset_user_id' => $user->id])
@@ -303,9 +303,8 @@ class BrevoAndOtpSecurityTest extends TestCase
             'email' => 'resend-gagal@example.test',
             'role' => 'student',
             'email_verified_at' => null,
-            'otp_code' => '111111',
-            'otp_expires_at' => now()->addMinutes(15),
         ]);
+        $this->giveOtp($user, '111111');
 
         app(OtpAttemptLimiter::class)->recordFailure("email_verify:{$user->id}");
 
@@ -334,9 +333,8 @@ class BrevoAndOtpSecurityTest extends TestCase
         $user = User::factory()->create([
             'email' => 'reset-resend-gagal@example.test',
             'role' => 'student',
-            'otp_code' => '222222',
-            'otp_expires_at' => now()->addMinutes(15),
         ]);
+        $this->giveOtp($user, '222222');
 
         app(OtpAttemptLimiter::class)->recordFailure("password_reset:{$user->id}");
 

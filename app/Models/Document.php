@@ -5,9 +5,18 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Document extends Model
 {
+    use SoftDeletes;
+
+    /** Slide singkat yang penjelasannya ditulis AI, bukan guru. */
+    public const NOTICE_AI_EXPANDED = 'ai_expanded';
+
+    /** Bacaan terlalu singkat dan ditampilkan apa adanya. */
+    public const NOTICE_TOO_SHORT = 'too_short';
+
     protected $fillable = [
         'title',
         'category',
@@ -27,6 +36,7 @@ class Document extends Model
         'processing_options',
         'ai_provider_used',
         'ai_processing_time_ms',
+        'material_notice',
     ];
 
     public function targetGradeLabel(): string
@@ -79,6 +89,7 @@ class Document extends Model
             'processing_progress' => 'integer',
             'processing_options' => 'array',
             'ai_processing_time_ms' => 'integer',
+            'students_notified_at' => 'datetime',
         ];
     }
 
@@ -97,10 +108,20 @@ class Document extends Model
         return $this->processing_status === 'failed';
     }
 
+    public function isReadyToPublish(): bool
+    {
+        return $this->processing_status === null || $this->isCompleted();
+    }
+
     public function isAvailableForStudents(): bool
     {
-        return (bool) $this->is_published
-            && ($this->processing_status === null || $this->processing_status === 'completed');
+        return (bool) $this->is_published && $this->isReadyToPublish();
+    }
+
+    /** Waktu baca terpendek sebelum bacaan boleh ditandai selesai: seperempat perkiraan, 20 sampai 120 detik. */
+    public function minimumReadingSeconds(): int
+    {
+        return min(120, max(20, (int) $this->estimated_minutes * 15));
     }
 
     public function scopeAvailableForStudents($query)
