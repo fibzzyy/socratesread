@@ -52,6 +52,7 @@ class StudentQuizTest extends TestCase
         $student = User::factory()->create(['role' => 'student']);
         $document = $this->createDocumentWith10QuizQuestions();
 
+        $this->enroll($student, $document);
         $response = $this->actingAs($student)->get(route('quiz.timed', ['document' => $document->id]));
 
         $response->assertOk();
@@ -90,6 +91,7 @@ class StudentQuizTest extends TestCase
             $answers[$q->id] = ($idx < 8) ? 'A' : 'B';
         }
 
+        $this->enroll($student, $document);
         $response = $this->actingAs($student)->postJson(route('quiz.submit'), [
             'attempt_id' => $attempt->id,
             'answers' => $answers,
@@ -169,6 +171,7 @@ class StudentQuizTest extends TestCase
             'completed_at' => now()->subMinutes(5),
         ]);
 
+        $this->enroll($student, $document);
         $response = $this->actingAs($student)->get(route('quiz.timed', ['document' => $document->id]));
 
         $response->assertOk();
@@ -183,6 +186,12 @@ class StudentQuizTest extends TestCase
     {
         $student = User::factory()->create(['role' => 'student']);
         $document = $this->createDocumentWith10QuizQuestions();
+
+        $this->enroll($student, $document);
+        StudentQuizAttempt::query()->create([
+            'user_id' => $student->id, 'document_id' => $document->id, 'mode' => 'timed_quiz',
+            'status' => 'completed', 'score' => 80, 'total_questions' => 10, 'started_at' => now(), 'completed_at' => now(),
+        ]);
 
         $response = $this->actingAs($student)->get(route('quiz.practice', ['document' => $document->id]));
 
@@ -267,6 +276,7 @@ class StudentQuizTest extends TestCase
             'is_published' => true,
         ]);
 
+        $this->enroll($student, $document);
         $response = $this->actingAs($student)->get(route('quiz.timed', ['document' => $document->id]));
 
         $response->assertOk();
@@ -279,6 +289,7 @@ class StudentQuizTest extends TestCase
         $student = User::factory()->create(['role' => 'student']);
         $document = $this->createDocumentWith10QuizQuestions();
 
+        $this->enroll($student, $document);
         $response = $this->actingAs($student)->get(route('quiz.index'));
 
         $response->assertOk();
@@ -307,6 +318,7 @@ class StudentQuizTest extends TestCase
         config(['services.openrouter.api_key' => '']);
 
         // Student starts quiz while count = 10
+        $this->enroll($student, $document);
         $initialView = $this->actingAs($student)->get(route('quiz.timed', ['document' => $document->id]));
         $initialView->assertOk();
         $initialView->assertSee('Kuis 10 Soal');

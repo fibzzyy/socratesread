@@ -41,6 +41,29 @@ class StudentQuizAttempt extends Model
         return $this->status === 'completed';
     }
 
+    /** Sisa waktu kuis bertimer menurut server, sehingga memuat ulang halaman tidak mengulang waktu. */
+    public function secondsLeft(?Document $document = null): int
+    {
+        $document ??= $this->document;
+        $limit = (int) ($document?->quiz_duration_minutes ?: 15) * 60;
+
+        return $this->started_at
+            ? max(0, min($limit, $this->started_at->getTimestamp() + $limit - now()->getTimestamp()))
+            : $limit;
+    }
+
+    /** Toleransi 60 detik untuk jeda jaringan saat pengumpulan otomatis. */
+    public function isPastDeadline(): bool
+    {
+        if ($this->mode !== 'timed_quiz' || ! $this->started_at) {
+            return false;
+        }
+
+        $limit = (int) ($this->document?->quiz_duration_minutes ?: 15) * 60;
+
+        return now()->getTimestamp() > $this->started_at->getTimestamp() + $limit + 60;
+    }
+
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);

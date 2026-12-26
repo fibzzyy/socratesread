@@ -30,18 +30,14 @@ class AchievementController extends Controller
             $selectedGrade = $userCurrentGrade;
         }
 
-        // 3. Ambil semua siswa di angkatan tersebut
-        $currentYear = (int) now()->year;
+        // 3. Ambil siswa satu sekolah di angkatan tersebut. Sekolah mengikuti guru kelas, bukan isian siswa.
         $cohortStudents = User::query()
             ->where('role', 'student')
+            ->where(fn ($query) => $query
+                ->whereKey($user->id)
+                ->orWhereIn('id', $this->schoolmateIds($user)))
             ->get()
-            ->filter(function (User $s) use ($selectedGrade, $user) {
-                // Selalu sertakan siswa yang sedang login jika sedang melihat angkatannya sendiri
-                if ($s->id === $user->id) {
-                    $grade = $s->currentGrade() ?: (int) ($s->entry_grade ?: 10);
-                    return $grade === $selectedGrade;
-                }
-
+            ->filter(function (User $s) use ($selectedGrade) {
                 $grade = $s->currentGrade() ?: (int) ($s->entry_grade ?: 10);
                 return $grade === $selectedGrade;
             })
@@ -67,6 +63,7 @@ class AchievementController extends Controller
         $quizAttempts = DB::table('student_quiz_attempts')
             ->whereIn('user_id', $studentIds)
             ->where('status', 'completed')
+            ->where('mode', 'timed_quiz')
             ->get();
 
         // Susun Leaderboard Daya Saing Angkatan
@@ -215,5 +212,36 @@ class AchievementController extends Controller
             'badges',
             'personalStats'
         ));
+    }
+
+    /**
+     * ID siswa dari kelas milik guru-guru di sekolah yang sama dengan guru siswa ini.
+     * Guru tanpa data sekolah hanya mencakup kelasnya sendiri.
+     */
+    private function schoolmateIds(User $student): Collection
+    {
+        $teachers = User::query()
+            ->whereIn('id', TeacherClass::query()
+                ->whereIn('id', DB::table('classroom_memberships')->where('student_id', $student->id)->select('classroom_id'))
+                ->select('teacher_id'))
+            ->get(['id', 'school_origin']);
+
+        $schools = $teachers
+            ->map(fn (User $teacher) => mb_strtolower(trim((string) $teacher->school_origin)))
+            ->filter()
+            ->unique();
+
+        $teacherIds = User::query()
+            ->where('role', 'teacher')
+            ->where(fn ($query) => $query
+                ->whereIn('id', $teachers->modelKeys())
+                ->orWhereIn(DB::raw('LOWER(TRIM(school_origin))'), $schools->all()))
+            ->pluck('id');
+
+        return DB::table('classroom_memberships')
+            ->join('teacher_classes', 'teacher_classes.id', '=', 'classroom_memberships.classroom_id')
+            ->whereIn('teacher_classes.teacher_id', $teacherIds)
+            ->distinct()
+            ->pluck('classroom_memberships.student_id');
     }
 }

@@ -37,7 +37,7 @@ class ReadingController extends Controller
             return redirect()->route('reading')->with('notice', 'Materi tidak ditemukan.');
         }
 
-        abort_unless($document->isAvailableForStudents(), 404);
+        abort_unless($document->isAccessibleTo($request->user()), 404);
 
         $session = ReadingSession::query()
             ->where('user_id', $request->user()->id)
@@ -91,22 +91,7 @@ class ReadingController extends Controller
         $documents = Document::query()
             ->with('uploader:id,name')
             ->withCount('teacherChallenges')
-            ->availableForStudents()
-            ->when($classrooms->isEmpty(), fn ($query) => $query->whereRaw('1 = 0'))
-            ->when($classrooms->isNotEmpty(), function ($query) use ($classrooms) {
-                $query->where(function ($classroomQuery) use ($classrooms) {
-                    foreach ($classrooms as $classroom) {
-                        $classroomQuery->orWhere(function ($documentQuery) use ($classroom) {
-                            $documentQuery
-                                ->where('uploaded_by', $classroom->teacher_id)
-                                ->where('category', $classroom->name)
-                                ->when($classroom->target_grade, fn ($gradeQuery) => $gradeQuery->whereIn('target_grade', [
-                                    'all', (string) $classroom->target_grade,
-                                ]));
-                        });
-                    }
-                });
-            })
+            ->accessibleTo($student)
             ->when($grade !== 'all', fn ($query) => $query->where(fn ($sub) => $sub->where('target_grade', 'all')->orWhere('target_grade', $grade)))
             ->latest('created_at')
             ->get();
@@ -189,7 +174,7 @@ class ReadingController extends Controller
     public function startChallenge(Request $request, Document $document): RedirectResponse
     {
         $student = $request->user();
-        abort_unless($document->isAvailableForStudents(), 404);
+        abort_unless($document->isAccessibleTo($student), 404);
 
         $grade = $this->selectedGrade($request);
         abort_unless($grade === 'all' || $document->target_grade === 'all' || (string) $document->target_grade === $grade, 404);
@@ -309,7 +294,7 @@ class ReadingController extends Controller
             ], 404);
         }
 
-        if (! $session->document || ! $session->document->isAvailableForStudents()) {
+        if (! $session->document || ! $session->document->isAccessibleTo($request->user())) {
             return response()->json([
                 'message' => 'Materi belum tersedia untuk diskusi.',
             ], 404);

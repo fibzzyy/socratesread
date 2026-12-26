@@ -123,6 +123,7 @@ class AnswerEvaluationPipelineTest extends TestCase
     {
         [$student, , $question, $session] = $this->setupScenario();
 
+        $this->enroll($student, $session->document);
         $response = $this->actingAs($student)->postJson(route('challenge.answer'), [
             'session_id' => $session->id,
             'question_id' => $question->id,

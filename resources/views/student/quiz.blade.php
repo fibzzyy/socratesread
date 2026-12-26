@@ -193,7 +193,7 @@
         </div>
     @endif
 
-    <div class="quiz-room-grid" data-quiz data-attempt-id="{{ $attempt->id }}" data-mode="{{ $mode }}" data-is-locked="{{ $isLocked ? '1' : '0' }}" data-total-seconds="{{ $durationSeconds }}" data-submit-url="{{ route('quiz.submit') }}">
+    <div class="quiz-room-grid" data-quiz data-attempt-id="{{ $attempt->id }}" data-mode="{{ $mode }}" data-is-locked="{{ $isLocked ? '1' : '0' }}" data-total-seconds="{{ $durationSeconds }}" data-submit-url="{{ route('quiz.submit') }}" data-draft-url="{{ route('quiz.draft') }}">
         <!-- Left Column: Active Question Area -->
         <div class="quiz-main-column">
             <!-- Retro Pixel Character Stage -->
@@ -564,7 +564,9 @@
 
     // Total Overall Timer dari opsi Guru (dalam detik)
     const initialTotalSeconds = Number({{ $durationSeconds }}) || 900;
-    let totalSecondsLeft = initialTotalSeconds;
+    // Sisa waktu dari server: memuat ulang halaman tidak mengulang waktu.
+    let totalSecondsLeft = Number(@json($quizSecondsLeft));
+    const quizDeadline = Date.now() + totalSecondsLeft * 1000;
     let overallTimerInterval = null;
     let totalTimeSpent = 0;
 
@@ -582,7 +584,7 @@
             if (rawDraft) {
                 const draft = JSON.parse(rawDraft);
                 if (draft && typeof draft === 'object' && Object.keys(draft).length > 0) {
-                    savedAnswers = Object.assign({}, draft, savedAnswers);
+                    savedAnswers = draft;
                 }
             }
         } catch (e) {
@@ -590,11 +592,27 @@
         }
     }
 
+    // Salinan di server dipakai menilai kuis bila pengumpulan terlambat (mis. koneksi putus).
+    let draftTimer = null;
+    const saveDraftToServer = () => {
+        if (isLocked) return;
+        fetch(root.dataset.draftUrl, {
+            method: 'POST',
+            keepalive: true,
+            headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content, 'Accept': 'application/json' },
+            body: JSON.stringify({ attempt_id: Number(attemptId), answers: savedAnswers }),
+        }).catch(() => {});
+    };
+
     const persistDraftToStorage = () => {
         if (!isLocked && attemptId) {
             try {
                 localStorage.setItem(draftStorageKey, JSON.stringify(savedAnswers));
             } catch (e) {}
+            if (isTimed) {
+                clearTimeout(draftTimer);
+                draftTimer = setTimeout(saveDraftToServer, 1200);
+            }
         }
     };
 
@@ -607,6 +625,7 @@
 
     window.addEventListener('online', () => {
         if (!isLocked) {
+            if (isTimed) saveDraftToServer();
             const sp = root?.querySelector('[data-speech-text]');
             if (sp) sp.textContent = '✓ Koneksi internet kembali terhubung. Anda dapat melanjutkan kuis secara normal.';
         }
@@ -711,8 +730,8 @@
         if (timerDisplay) timerDisplay.textContent = formatTime(totalSecondsLeft);
 
         overallTimerInterval = setInterval(() => {
-            totalSecondsLeft--;
-            totalTimeSpent++;
+            totalSecondsLeft = Math.ceil((quizDeadline - Date.now()) / 1000);
+            totalTimeSpent = Math.min(initialTotalSeconds, initialTotalSeconds - totalSecondsLeft);
 
             if (timerDisplay) timerDisplay.textContent = formatTime(Math.max(0, totalSecondsLeft));
             if (timerBar) {
@@ -726,7 +745,7 @@
 
             if (totalSecondsLeft <= 0) {
                 clearInterval(overallTimerInterval);
-                alert('Waktu kuis telah berakhir! Jawaban Anda akan otomatis dikumpulkan.');
+                speechText.textContent = 'Waktu kuis telah berakhir. Jawaban Anda sedang dikumpulkan.';
                 submitQuiz();
             }
         }, 1000);
@@ -967,6 +986,7 @@
     // 8. Submit Quiz
     const submitQuiz = async () => {
         clearInterval(overallTimerInterval);
+        clearTimeout(draftTimer);
         btnNext.disabled = true;
         nextLabel.textContent = 'Mengumpulkan…';
 
@@ -1019,7 +1039,9 @@
             scorecard.querySelector('[data-stat-xp]').textContent = `+${result.xp_awarded} XP`;
 
             playSfx('victory');
-            speechText.textContent = `Luar biasa! Kamu menyelesaikan kuis dengan skor ${result.score}! 🎉`;
+            speechText.textContent = result.late
+                ? `Waktu sudah habis. Skor ${result.score} dihitung dari jawaban yang tersimpan sebelum waktu berakhir.`
+                : `Luar biasa! Kamu menyelesaikan kuis dengan skor ${result.score}! 🎉`;
 
             updateNumberGridUI();
         } catch (error) {

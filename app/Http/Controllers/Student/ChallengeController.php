@@ -52,7 +52,7 @@ class ChallengeController extends Controller
             return redirect()->route('reading')->with('notice', 'Mulai atau lanjutkan bacaan sebelum mengerjakan tantangan.');
         }
 
-        abort_unless($session->document && $session->document->isAvailableForStudents(), 404);
+        abort_unless($session->document && $session->document->isAccessibleTo($request->user()), 404);
 
         if ($session->document->questions()->count() < 5) {
             $processor = app(\App\Services\AI\DocumentAiProcessor::class);
@@ -115,7 +115,7 @@ class ChallengeController extends Controller
             ->where('user_id', $request->user()->id)
             ->firstOrFail();
 
-        abort_unless($session->document && $session->document->isAvailableForStudents(), 404);
+        abort_unless($session->document && $session->document->isAccessibleTo($request->user()), 404);
 
         if ($session->isCompleted()) {
             return response()->json([
@@ -197,7 +197,7 @@ class ChallengeController extends Controller
             ->where('user_id', $request->user()->id)
             ->firstOrFail();
 
-        abort_unless($session->document && $session->document->isAvailableForStudents(), 404);
+        abort_unless($session->document && $session->document->isAccessibleTo($request->user()), 404);
 
         DB::transaction(function () use ($session): void {
             $session->answers()->delete();

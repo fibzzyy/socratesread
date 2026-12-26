@@ -202,6 +202,7 @@ MD;
             'completed_at' => now(),
         ]);
 
+        $this->enroll($student, $document);
         $response = $this->actingAs($student)->post(route('student.teacher-challenges.submit', $document), [
             'answers' => [
                 $q1->id => 'Dengan menambahkan sub-domain dari domain utama yang ada, pengelolaan layanan lebih efisien sehingga kita bisa menghemat alamat IP dan penggunaan domain.',

@@ -59,6 +59,10 @@ class StudentAchievementsTest extends TestCase
             'enrollment_year' => 2026,
         ]);
 
+        $document = $this->publishedDocument();
+        $this->enroll($student10, $document);
+        $this->enroll($student12, $document);
+
         // View Grade 10
         $response10 = $this->actingAs($student10)->get(route('achievements', ['grade' => 10]));
         $response10->assertOk();

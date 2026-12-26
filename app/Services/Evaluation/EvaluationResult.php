@@ -24,6 +24,12 @@ class EvaluationResult
         public array $layerDetails = []
     ) {}
 
+    /** Nilai dari rumus cadangan (AI gagal) hanya sementara dan perlu ditinjau guru. */
+    public function needsReview(): bool
+    {
+        return $this->finalLayer === 'heuristic_rubric';
+    }
+
     public function toArray(): array
     {
         return [
@@ -31,6 +37,7 @@ class EvaluationResult
             'score' => $this->score,
             'understanding_level' => $this->understandingLevel,
             'final_layer' => $this->finalLayer,
+            'needs_review' => $this->needsReview(),
             'has_evidence' => $this->hasEvidence,
             'is_copied' => $this->isCopied,
             'copy_ratio' => round($this->copyRatio, 4),

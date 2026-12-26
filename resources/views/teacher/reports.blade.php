@@ -360,6 +360,9 @@
                                             <span class="inline-block min-w-8 py-0.5 px-1.5 rounded text-xs font-bold {{ $score >= $kkm ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-rose-50 text-rose-700 border border-rose-200' }}">
                                                 {{ $score }}
                                             </span>
+                                            @if ($report['needs_review'][$doc->id] ?? false)
+                                                <span class="mt-1 block text-xs font-semibold text-amber-700" title="Sebagian esai dinilai rumus cadangan karena AI tidak tersedia">Perlu ditinjau</span>
+                                            @endif
                                         @else
                                             <span class="text-slate-300 font-medium" title="Belum mengerjakan">—</span>
                                         @endif

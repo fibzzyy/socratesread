@@ -18,6 +18,10 @@
         </div>
     </section>
 
+    @if (session('notice'))
+        <div class="auth-notice" role="status">{{ session('notice') }}</div>
+    @endif
+
     <!-- Stat Metrics Row -->
     <section class="quizzes-stats grid grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-4 mb-7" aria-label="Statistik Kuis">
         <article class="quiz-stat quiz-stat-total panel p-4 rounded-2xl border border-slate-200/80 shadow-2xs flex items-center gap-3.5 bg-white">
@@ -257,7 +261,7 @@
                             </a>
                         @else
                             <button type="button"
-                                    onclick="openStartQuizModal('{{ $doc->id }}', '{{ addslashes($doc->title) }}', '{{ $item['question_count'] }}', '{{ $item['duration_minutes'] }}', '{{ route('quiz.timed', ['document' => $doc->id]) }}', '{{ route('quiz.practice', ['document' => $doc->id]) }}')"
+                                    onclick="openStartQuizModal('{{ $doc->id }}', '{{ addslashes($doc->title) }}', '{{ $item['question_count'] }}', '{{ $item['duration_minutes'] }}', '{{ route('quiz.timed', ['document' => $doc->id]) }}')"
                                     class="w-full inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs shadow-xs transition">
                                 <x-icon name="play" class="w-3.5 h-3.5" />
                                 <span>Mulai Kuis Timer ({{ $item['question_count'] }} Soal) ⏱️</span>
@@ -298,7 +302,7 @@
                             <x-icon name="book-open-text" class="w-3 h-3" />
                             <span>Baca Teks Materi</span>
                         </a>
-                        @if (! $isCompleted)
+                        @if ($isCompleted)
                             <a href="{{ route('quiz.practice', ['document' => $doc->id]) }}" class="text-slate-500 hover:text-indigo-600 font-semibold inline-flex items-center gap-1 transition" title="Latihan mandiri tanpa timer">
                                 <span>Mode Latihan</span>
                             </a>
@@ -367,7 +371,7 @@
         const modalQCount = document.getElementById('modalQCount');
         const modalDuration = document.getElementById('modalDuration');
 
-        function openStartQuizModal(docId, title, qCount, duration, timedUrl, practiceUrl) {
+        function openStartQuizModal(docId, title, qCount, duration, timedUrl) {
             startQuizDocTitle.textContent = `Materi: "${title}"`;
             modalQCount.textContent = `${qCount} Soal Pilihan Ganda`;
             modalDuration.textContent = `${duration} Menit`;

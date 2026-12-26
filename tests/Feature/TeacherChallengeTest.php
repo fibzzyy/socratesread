@@ -102,6 +102,7 @@ class TeacherChallengeTest extends TestCase
         ]);
 
         // Student opens page
+        $this->enroll($student, $document);
         $openRes = $this->actingAs($student)->get(route('student.teacher-challenges.show', $document));
         $openRes->assertOk();
         $openRes->assertSee('Tantangan: Jaringan Komputer');
@@ -143,6 +144,11 @@ class TeacherChallengeTest extends TestCase
         $student10A = User::factory()->create(['name' => 'Aditya Kelas 10', 'role' => 'student', 'entry_grade' => 10, 'enrollment_year' => 2026]);
         $student10B = User::factory()->create(['name' => 'Bima Kelas 10', 'role' => 'student', 'entry_grade' => 10, 'enrollment_year' => 2026]);
         $student11 = User::factory()->create(['name' => 'Citra Kelas 11', 'role' => 'student', 'entry_grade' => 11, 'enrollment_year' => 2026]);
+
+        $document = $this->publishedDocument();
+        foreach ([$student10A, $student10B, $student11] as $student) {
+            $this->enroll($student, $document);
+        }
 
         $response10 = $this->actingAs($student10A)->get(route('achievements', ['grade' => 10]));
         $response10->assertOk();
@@ -244,6 +250,7 @@ class TeacherChallengeTest extends TestCase
 
         $this->assertEquals(0, $document->teacherChallenges()->count());
 
+        $this->enroll($student, $document);
         $response = $this->actingAs($student)->get(route('student.teacher-challenges.show', $document));
         $response->assertOk();
         $response->assertSee('Tidak Ada Tantangan dari Guru');
@@ -284,6 +291,7 @@ class TeacherChallengeTest extends TestCase
         ]);
 
         // Submit completely wrong / off-topic answer
+        $this->enroll($student, $document);
         $response = $this->actingAs($student)->post(route('student.teacher-challenges.submit', $document), [
             'answers' => [
                 $challenge->id => 'Saya suka makan nasi goreng bersama teman di kantin sekolah kemarin siang.',
@@ -372,6 +380,7 @@ class TeacherChallengeTest extends TestCase
         ]);
 
         // Submit pertama via browser form (non-JSON)
+        $this->enroll($student, $document);
         $firstRes = $this->actingAs($student)->post(route('student.teacher-challenges.submit', $document), [
             'answers' => [$challenge->id => 'tidak tahu'],
         ]);
@@ -453,6 +462,7 @@ class TeacherChallengeTest extends TestCase
         $this->app->instance(\App\Services\AI\Contracts\LanguageModel::class, $mockLlm);
 
         // 1. Cek soal #1 secara interaktif
+        $this->enroll($student, $document);
         $checkRes = $this->actingAs($student)->postJson(
             route('student.teacher-challenges.check-question', $document),
             [
@@ -566,6 +576,7 @@ class TeacherChallengeTest extends TestCase
             'reference_excerpt' => 'Bahasa Indonesia berkedudukan sebagai bahasa nasional dan bahasa negara sesuai UUD 1945 Pasal 36.',
         ]);
 
+        $this->enroll($student, $document);
         $submitRes = $this->actingAs($student)->post(route('student.teacher-challenges.submit', $document), [
             'answers' => [$challenge->id => ''],
         ]);

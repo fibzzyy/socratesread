@@ -226,6 +226,7 @@ PROMPT;
 
         // 7. Bentuk matriks nilai siswa: [student_id => [document_id => score]]
         $scoreMatrix = [];
+        $reviewMatrix = [];
         foreach ($studentIds as $sId) {
             $scoreMatrix[$sId] = [];
             foreach ($documentIds as $dId) {
@@ -243,12 +244,14 @@ PROMPT;
 
                 foreach ($submissions as $sub) {
                     $scoreMatrix[$sub->user_id][$sub->document_id] = (int) $sub->score;
+                    $reviewMatrix[$sub->user_id][$sub->document_id] = $sub->needsReview();
                 }
             } elseif ($assessmentType === 'quiz') {
                 $attempts = StudentQuizAttempt::query()
                     ->whereIn('user_id', $studentIds)
                     ->whereIn('document_id', $documentIds)
                     ->where('status', 'completed')
+                    ->where('mode', 'timed_quiz')
                     ->select('user_id', 'document_id', DB::raw('MAX(score) as best_score'))
                     ->groupBy('user_id', 'document_id')
                     ->get();
@@ -268,6 +271,7 @@ PROMPT;
                     ->whereIn('user_id', $studentIds)
                     ->whereIn('document_id', $documentIds)
                     ->where('status', 'completed')
+                    ->where('mode', 'timed_quiz')
                     ->select('user_id', 'document_id', DB::raw('MAX(score) as best_score'))
                     ->groupBy('user_id', 'document_id')
                     ->get()
@@ -278,6 +282,8 @@ PROMPT;
                         $key = "{$sId}_{$dId}";
                         $hasChal = isset($challengeSubmissions[$key]);
                         $hasQuiz = isset($quizAttempts[$key]);
+
+                        $reviewMatrix[$sId][$dId] = $hasChal && $challengeSubmissions[$key]->needsReview();
 
                         if ($hasChal && $hasQuiz) {
                             $scoreMatrix[$sId][$dId] = (int) round(($challengeSubmissions[$key]->score + $quizAttempts[$key]->best_score) / 2);
@@ -348,6 +354,7 @@ PROMPT;
             $studentReports[] = [
                 'student' => $student,
                 'scores' => $scores,
+                'needs_review' => $reviewMatrix[$student->id] ?? [],
                 'completed_count' => $completedCount,
                 'average_score' => $avgScore,
                 'predicate' => $predicate,

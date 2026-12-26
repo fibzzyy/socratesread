@@ -132,6 +132,7 @@ class AiSecurityAndLimitsTest extends TestCase
             'is_meaningful' => true,
         ]);
 
+        $this->enroll($student, $document);
         $this->actingAs($student)
             ->postJson(route('reading.coach'), [
                 'session_id' => $session->id,
@@ -181,6 +182,8 @@ class AiSecurityAndLimitsTest extends TestCase
             'processing_status' => 'processing',
         ]);
 
+        $this->enroll($student, $draftDoc);
+        $this->enroll($student, $processingDoc);
         foreach ([$draftDoc, $processingDoc] as $doc) {
             $challenge = TeacherChallenge::query()->create([
                 'document_id' => $doc->id,
@@ -242,6 +245,7 @@ class AiSecurityAndLimitsTest extends TestCase
             'difficulty_weight' => 2,
         ]);
 
+        $this->enroll($student, $document);
         $this->actingAs($student)
             ->postJson(route('student.teacher-challenges.check-question', ['document' => $document->id]), [
                 'challenge_id' => $challenge->id,
@@ -345,6 +349,8 @@ class AiSecurityAndLimitsTest extends TestCase
 
         $url = route('student.teacher-challenges.check-question', ['document' => $document->id]);
 
+        $this->enroll($studentA, $document);
+        $this->enroll($studentB, $document);
         for ($i = 1; $i <= 10; $i++) {
             $this->actingAs($studentA)
                 ->withServerVariables(['REMOTE_ADDR' => '192.168.10.50'])
@@ -405,6 +411,7 @@ class AiSecurityAndLimitsTest extends TestCase
             'started_at' => now(),
         ]);
 
+        $this->enroll($student, $document);
         $this->actingAs($student)
             ->postJson(route('reading.coach'), [
                 'session_id' => $session->id,
@@ -560,6 +567,8 @@ class AiSecurityAndLimitsTest extends TestCase
             'processing_status' => 'processing',
         ]);
 
+        $this->enroll($student, $draftDoc);
+        $this->enroll($student, $processingDoc);
         foreach ([$draftDoc, $processingDoc] as $doc) {
             $question = SocraticQuestion::query()->create([
                 'document_id' => $doc->id,

@@ -14,7 +14,7 @@
         <div>
             <p class="eyebrow">PENCAPAIAN & DAYA SAING ANGKATAN</p>
             <h1 id="achievements-title">Ranking Angkatan Kelas {{ $selectedGrade }}</h1>
-            <p class="welcome-subtitle">Pantau daya saing dan keaktifan murid di angkatan Kelas {{ $selectedGrade }}. Pacu semangat belajar dan ketuntasan tantangan!</p>
+            <p class="welcome-subtitle">Pantau daya saing dan keaktifan murid Kelas {{ $selectedGrade }} di sekolahmu. Pacu semangat belajar dan ketuntasan tantangan!</p>
         </div>
         <div class="achievement-rank-banner inline-flex items-center gap-2.5 rounded-2xl bg-gradient-to-r from-amber-500/10 via-amber-500/15 to-yellow-500/10 border border-amber-300/80 px-4 py-2.5 text-amber-900 shadow-2xs">
                 <span class="achievement-rank-banner-icon"><x-icon name="trophy" /></span>
@@ -228,7 +228,7 @@
                 <div class="achievement-podium-empty" role="status">
                     <span class="achievement-podium-empty-icon"><x-icon name="users" /></span>
                     <strong>Belum ada siswa di angkatan Kelas {{ $selectedGrade }}</strong>
-                    <p>Podium akan menampilkan peringkat setelah data siswa tersedia.</p>
+                    <p>Podium menampilkan siswa yang bergabung di kelas guru sekolahmu.</p>
                     <div class="achievement-empty-stage" aria-hidden="true"><span></span><span></span><span></span></div>
                 </div>
             @endif

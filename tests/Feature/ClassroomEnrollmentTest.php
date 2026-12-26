@@ -111,7 +111,7 @@ class ClassroomEnrollmentTest extends TestCase
             ->assertDontSee('Kelas Orang Lain');
     }
 
-    public function test_public_registration_can_register_student_and_teacher(): void
+    public function test_public_registration_registers_students_but_not_teachers(): void
     {
         $currentYear = User::academicYear();
 
@@ -164,15 +164,9 @@ class ClassroomEnrollmentTest extends TestCase
             'nip_nuptk' => '198001012005011001',
             'password' => 'SocratesRead123',
             'password_confirmation' => 'SocratesRead123',
-        ])->assertRedirect(route('verification.otp'));
+        ])->assertSessionHasErrors('role');
 
-        $this->assertDatabaseHas('users', [
-            'email' => 'gurubaru@example.test',
-            'role' => 'teacher',
-            'school_origin' => 'SMAN 1 Jakarta',
-            'teacher_identifier_type' => 'nuptk',
-            'nip_nuptk' => '198001012005011001',
-        ]);
+        $this->assertDatabaseMissing('users', ['email' => 'gurubaru@example.test']);
     }
 
     public function test_login_routes_users_to_their_role_home_even_with_another_intended_url(): void
@@ -191,18 +185,20 @@ class ClassroomEnrollmentTest extends TestCase
             ->assertRedirect(route('teacher.dashboard'));
     }
 
-    public function test_teacher_registration_requires_nuptk(): void
+    public function test_operator_command_creates_verified_teacher_account(): void
     {
-        $this->from('/register')->post('/register', [
-            'name' => 'Guru Baru',
-            'email' => 'guruidentitas@example.test',
-            'role' => 'teacher',
-            'school_origin' => 'SMAN 1 Jakarta',
-            'password' => 'SocratesRead123',
-            'password_confirmation' => 'SocratesRead123',
-        ])->assertRedirect('/register')->assertSessionHasErrors('nip_nuptk');
+        $this->artisan('teacher:create', [
+            'email' => 'Guru.Baru@example.test', 'name' => 'Guru Baru', 'school' => 'SMAN 1 Jakarta', '--nuptk' => '1980010120',
+        ])->assertSuccessful();
 
-        $this->assertDatabaseMissing('users', ['email' => 'guruidentitas@example.test']);
+        $teacher = User::query()->where('email', 'guru.baru@example.test')->firstOrFail();
+        $this->assertSame('teacher', $teacher->role);
+        $this->assertNotNull($teacher->email_verified_at);
+
+        $this->artisan('teacher:create', [
+            'email' => 'guru.baru@example.test', 'name' => 'Orang Lain', 'school' => 'SMAN 2 Jakarta',
+        ])->assertFailed();
+        $this->assertSame('Guru Baru', $teacher->refresh()->name);
     }
 
     public function test_teacher_classrooms_page_uses_copy_code_and_class_specific_qr_urls(): void
