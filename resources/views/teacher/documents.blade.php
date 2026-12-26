@@ -62,7 +62,7 @@
             <div class="upload-field-group">
                 <label for="document-file">File PDF</label>
                 <input id="document-file" name="file" class="upload-file-input" type="file" accept="application/pdf,.pdf" required>
-                <small class="upload-help">Maksimal 50 MB tanpa batasan karakter. Pastikan PDF memiliki teks yang dapat dipilih (bukan hasil scan foto tanpa OCR).</small>
+                <small class="upload-help">Maksimal {{ \App\Http\Requests\StoreDocumentRequest::maxSizeLabel() }}. Pastikan PDF memiliki teks yang dapat dipilih (bukan hasil scan foto tanpa OCR).</small>
                 @error('file')<small class="upload-field-error">{{ $message }}</small>@enderror
             </div>
 
@@ -219,7 +219,7 @@
                             <div class="bg-gradient-to-r from-blue-600 to-indigo-600 h-2 rounded-full transition-all duration-500" id="proc-bar-{{ $procDoc->id }}" style="width: {{ $procDoc->processing_progress ?? 5 }}%"></div>
                         </div>
                         <div class="flex items-center justify-between text-[10px] text-slate-400 mt-2 font-mono">
-                            <span>Bebas Timeout: Ekstraksi → Taksonomi Bloom → 10 Soal Kuis</span>
+                            <span>Bebas Timeout: Ekstraksi → Taksonomi Bloom → Soal Kuis</span>
                             <span id="proc-status-badge-{{ $procDoc->id }}" class="text-blue-600 font-semibold">Memproses di latar belakang...</span>
                         </div>
                     </div>
@@ -250,6 +250,11 @@
                         <span data-doc-chars-id="{{ $document->id }}">{{ number_format(mb_strlen($document->body)) }} karakter</span>
                         <span>{{ $document->created_at->locale('id')->translatedFormat('d M Y') }}</span>
                     </div>
+                    @if ($document->material_notice === \App\Models\Document::NOTICE_AI_EXPANDED)
+                        <p class="mt-1 text-xs font-semibold text-amber-700">Slide singkat: penjelasannya ditulis AI. Periksa isinya sebelum menerbitkan.</p>
+                    @elseif ($document->material_notice === \App\Models\Document::NOTICE_TOO_SHORT)
+                        <p class="mt-1 text-xs font-semibold text-amber-700">Teks PDF ini sangat singkat dan ditampilkan apa adanya. Tambahkan penjelasan lewat pratinjau sebelum menerbitkan.</p>
+                    @endif
                 </div>
                 <div class="teacher-document-actions">
                     <button type="button" class="teacher-document-action" data-challenge-btn data-doc-id="{{ $document->id }}" data-doc-title="{{ $document->title }}" data-get-url="{{ route('teacher.documents.challenges.index', $document) }}" data-store-url="{{ route('teacher.documents.challenges.store', $document) }}" data-suggestions-url="{{ route('teacher.documents.challenges.suggestions', $document) }}" data-analyze-url="{{ route('teacher.documents.challenges.analyze', $document) }}" data-recommend-answer-url="{{ route('teacher.documents.challenges.recommend_answer', $document) }}" title="Kelola tantangan untuk bacaan ini">
@@ -2264,7 +2269,7 @@
                             <div class="bg-gradient-to-r from-blue-600 to-indigo-600 h-2 rounded-full transition-all duration-500" id="proc-bar-${item.id}" style="width: ${item.progress || item.processing_progress || 10}%"></div>
                         </div>
                         <div class="flex items-center justify-between text-[10px] text-slate-400 mt-2 font-mono">
-                            <span>Bebas Timeout: Ekstraksi → Taksonomi Bloom → 10 Soal Kuis</span>
+                            <span>Bebas Timeout: Ekstraksi → Taksonomi Bloom → Soal Kuis</span>
                             <span id="proc-status-badge-${item.id}" class="text-blue-600 font-semibold">Memproses di latar belakang...</span>
                         </div>
                     `;

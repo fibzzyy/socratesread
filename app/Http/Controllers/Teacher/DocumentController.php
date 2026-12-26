@@ -9,18 +9,17 @@ use App\Jobs\ProcessDocumentAiJob;
 use App\Models\Document;
 use App\Models\DocumentQuizQuestion;
 use App\Models\TeacherClass;
-use App\Models\User;
-use App\Notifications\InAppNotification;
 use App\Services\AI\DocumentAiProcessor;
+use App\Services\NewReadingNotifier;
 use App\Services\PdfTextExtractor;
 use App\Services\ReadingMaterialFormatter;
 use App\Services\TeacherChallengeScoringService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use Throwable;
 
@@ -55,6 +54,7 @@ class DocumentController extends Controller
                 'processing_status',
                 'processing_progress',
                 'processing_step',
+                'material_notice',
                 'created_at',
             ]);
 
@@ -185,9 +185,10 @@ class DocumentController extends Controller
             ]);
         }
 
+        $quizTotal = $document->quizQuestions()->count();
         $statusMsg = $enableTeacherChallenges
-            ? 'PDF berhasil diproses dengan AI: materi pertemuan telah dirapikan, 10 butir Kuis Socrates serta 5 soal Tantangan Guru telah disiapkan.'
-            : 'PDF berhasil diproses dengan AI: materi pertemuan telah dirapikan dan 10 butir Kuis Socrates telah disiapkan (Tantangan Guru dinonaktifkan).';
+            ? "PDF berhasil diproses: materi pertemuan telah dirapikan, {$quizTotal} butir Kuis Socrates serta {$document->teacherChallenges()->count()} soal Tantangan Guru telah disiapkan."
+            : "PDF berhasil diproses: materi pertemuan telah dirapikan dan {$quizTotal} butir Kuis Socrates telah disiapkan (Tantangan Guru dinonaktifkan).";
 
         return redirect()->route('teacher.documents')->with('status', $statusMsg);
     }
@@ -238,16 +239,17 @@ class DocumentController extends Controller
 
         try {
             ProcessDocumentAiJob::dispatchSync($document->id, $document->processing_options ?? []);
+            $document->refresh();
 
             return response()->json([
                 'success' => true,
-                'message' => 'Materi berhasil diproses.',
-                'status' => 'completed',
+                'message' => $document->isCompleted() ? 'Materi berhasil diproses.' : 'Materi masih diproses.',
+                'status' => $document->processing_status,
             ]);
         } catch (Throwable $e) {
             return response()->json([
                 'success' => false,
-                'message' => 'Pemrosesan gagal: ' . $e->getMessage(),
+                'message' => 'Pemrosesan gagal: '.($document->fresh()?->processing_error ?: 'Silakan coba lagi.'),
                 'status' => 'failed',
             ], 500);
         }
@@ -258,10 +260,20 @@ class DocumentController extends Controller
         abort_unless($document->uploaded_by === auth()->id(), 403);
 
         $newStatus = ! $document->is_published;
+        if ($newStatus && ! $document->isReadyToPublish()) {
+            $message = $document->isFailed()
+                ? 'Bacaan ini gagal diproses, jadi belum bisa diterbitkan. Unggah ulang PDF-nya.'
+                : 'Bacaan ini masih diproses. Terbitkan setelah selesai.';
+
+            return $request->expectsJson() || $request->ajax()
+                ? response()->json(['success' => false, 'message' => $message], 422)
+                : back()->withErrors(['document' => $message]);
+        }
+
         $document->update(['is_published' => $newStatus]);
 
         if ($newStatus) {
-            $this->notifyStudents($document);
+            app(NewReadingNotifier::class)->send($document);
         }
 
         $msg = $newStatus
@@ -285,13 +297,18 @@ class DocumentController extends Controller
         abort_unless($quizQuestion->document_id === $document->id, 404);
 
         $validated = $request->validate([
-            'question' => ['required', 'string', 'min:5'],
-            'options' => ['required', 'array', 'min:2'],
-            'options.*.key' => ['required', 'string'],
-            'options.*.text' => ['required', 'string'],
+            'question' => ['required', 'string', 'min:5', 'max:2000'],
+            'options' => ['required', 'array', 'min:2', 'max:4'],
+            'options.*.key' => ['required', 'string', 'in:A,B,C,D,a,b,c,d', 'distinct:ignore_case'],
+            'options.*.text' => ['required', 'string', 'max:500'],
             'correct_answer' => ['required', 'string', 'in:A,B,C,D,a,b,c,d'],
-            'explanation' => ['nullable', 'string'],
+            'explanation' => ['nullable', 'string', 'max:3000'],
         ]);
+
+        $optionKeys = array_map('strtoupper', array_column($validated['options'], 'key'));
+        if (! in_array(strtoupper($validated['correct_answer']), $optionKeys, true)) {
+            throw ValidationException::withMessages(['correct_answer' => 'Kunci jawaban harus salah satu opsi yang tersedia.']);
+        }
 
         $formatter = app(ReadingMaterialFormatter::class);
         $cleanedOptions = [];
@@ -378,7 +395,7 @@ class DocumentController extends Controller
         abort_unless($document->uploaded_by === auth()->id(), 403);
 
         $validated = $request->validate([
-            'body' => ['required', 'string', 'min:30'],
+            'body' => ['required', 'string', 'min:30', 'max:200000'],
         ]);
 
         $formatter = app(ReadingMaterialFormatter::class);
@@ -386,6 +403,8 @@ class DocumentController extends Controller
 
         $document->update([
             'body' => $cleanedBody,
+            'material_notice' => $document->material_notice === Document::NOTICE_TOO_SHORT
+                && ! app(DocumentAiProcessor::class)->isSparseOutline($cleanedBody) ? null : $document->material_notice,
         ]);
 
         if ($request->expectsJson() || $request->ajax()) {
@@ -408,13 +427,8 @@ class DocumentController extends Controller
         $filePath = $document->source_file_path;
         $storageDisk = config('filesystems.default', 'local');
 
-        DB::transaction(function () use ($document): void {
-            $document->readingSessions()->delete();
-            $document->questions()->delete();
-            $document->quizQuestions()->delete();
-            $document->teacherChallenges()->delete();
-            $document->delete();
-        });
+        // Hapus lunak: sesi baca, nilai, dan XP siswa adalah catatan belajar mereka.
+        $document->delete();
 
         if ($filePath && ! Storage::disk($storageDisk)->delete($filePath)) {
             Log::warning('Deleted document PDF could not be removed from storage.', [
@@ -422,38 +436,6 @@ class DocumentController extends Controller
             ]);
         }
 
-        return redirect()->route('teacher.documents')->with('status', 'Bacaan beserta sesi baca, jawaban, dan XP terkait berhasil dihapus.');
-    }
-
-    protected function notifyStudents(Document $document): void
-    {
-        try {
-            $studentIds = DB::table('classroom_memberships')
-                ->join('teacher_classes', 'teacher_classes.id', '=', 'classroom_memberships.classroom_id')
-                ->join('users', 'users.id', '=', 'classroom_memberships.student_id')
-                ->where('teacher_classes.teacher_id', $document->uploaded_by)
-                ->where('teacher_classes.is_active', true)
-                ->where('teacher_classes.name', $document->category)
-                ->where('users.role', 'student')
-                ->when($document->target_grade !== 'all', fn ($query) => $query->where(function ($gradeQuery) use ($document) {
-                    $gradeQuery->whereNull('teacher_classes.target_grade')
-                        ->orWhere('teacher_classes.target_grade', $document->target_grade);
-                }))
-                ->distinct()
-                ->pluck('classroom_memberships.student_id');
-
-            User::query()->whereIn('id', $studentIds)->get()->each(function (User $student) use ($document): void {
-                $student->notify(new InAppNotification(
-                    'Bacaan baru',
-                    'Guru mengunggah bacaan "'.$document->title.'".',
-                    route('reading', ['document' => $document->id], false),
-                ));
-            });
-        } catch (Throwable $exception) {
-            Log::warning('Document notifications could not be created.', [
-                'exception' => class_basename($exception),
-                'document_id' => $document->id,
-            ]);
-        }
+        return redirect()->route('teacher.documents')->with('status', 'Bacaan berhasil dihapus dari daftar dan laporan. Nilai dan XP siswa tetap tersimpan.');
     }
 }

@@ -4,6 +4,8 @@ use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use App\Http\Middleware\EnsureRole;
+use App\Http\Middleware\IgnoreArrayQuery;
+use App\Http\Middleware\SecurityHeaders;
 
 return tap(Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -13,7 +15,12 @@ return tap(Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->alias(['role' => EnsureRole::class]);
-        $middleware->trustProxies(at: '*');
+        // Header X-Forwarded-* hanya dipercaya bila server menyebut proxynya. Di Vercel nilainya diisi vercel.json.
+        // Berkas .env belum terbaca di tahap ini, jadi TRUSTED_PROXIES harus berupa variabel lingkungan server.
+        $middleware->trustProxies(at: isset($_ENV['VERCEL']) || getenv('VERCEL') ? '*' : (getenv('TRUSTED_PROXIES') ?: null));
+        // Mengganti kata sandi mengeluarkan akun dari perangkat lain.
+        $middleware->authenticateSessions();
+        $middleware->append([SecurityHeaders::class, IgnoreArrayQuery::class]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->render(function (\Symfony\Component\HttpKernel\Exception\HttpExceptionInterface $e, \Illuminate\Http\Request $request) {

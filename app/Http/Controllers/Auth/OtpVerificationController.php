@@ -82,20 +82,21 @@ class OtpVerificationController extends Controller
             return redirect()->route('login')->withErrors(['email' => 'Sesi verifikasi telah kedaluwarsa. Silakan masuk kembali.']);
         }
 
-        if (! $user->otp_code || ! $user->otp_expires_at || $user->otp_expires_at->isPast()) {
+        $scope = "email_verify:{$user->id}";
+
+        if ($this->otpAttemptLimiter->blocked($scope)) {
+            return back()->withErrors(['otp' => OtpAttemptLimiter::BLOCKED_MESSAGE]);
+        }
+
+        if (! $user->hasActiveOtp()) {
             return back()->withErrors(['otp' => 'Kode OTP tidak valid atau telah kedaluwarsa. Silakan minta kode baru.']);
         }
 
-        $scope = "email_verify:{$user->id}";
-
-        if (! hash_equals((string) $user->otp_code, (string) $request->otp)) {
+        if (! $user->otpMatches((string) $request->otp)) {
             $attempts = $this->otpAttemptLimiter->recordFailure($scope);
 
             if ($attempts >= OtpAttemptLimiter::MAX_ATTEMPTS) {
-                $user->update([
-                    'otp_code' => null,
-                    'otp_expires_at' => null,
-                ]);
+                $user->clearOtp();
                 $this->otpAttemptLimiter->clear($scope);
 
                 return back()->withErrors([
@@ -108,7 +109,7 @@ class OtpVerificationController extends Controller
             ]);
         }
 
-        $this->otpAttemptLimiter->clear($scope);
+        $this->otpAttemptLimiter->clearAfterSuccess($scope);
 
         $user->update([
             'email_verified_at' => now(),
@@ -134,21 +135,14 @@ class OtpVerificationController extends Controller
 
         $this->otpAttemptLimiter->clear("email_verify:{$user->id}");
 
-        $otp = sprintf('%06d', random_int(100000, 999999));
-        $user->update([
-            'otp_code' => $otp,
-            'otp_expires_at' => now()->addMinutes(15),
-        ]);
+        $otp = $user->issueOtp();
 
         try {
             Mail::to($user->email)->send(new VerifyEmailOtpMail($user, $otp));
         } catch (\Throwable $e) {
             Log::error('Gagal mengirim ulang OTP: ' . $e->getMessage());
 
-            $user->update([
-                'otp_code' => null,
-                'otp_expires_at' => null,
-            ]);
+            $user->clearOtp();
 
             return back()->withErrors(['otp' => 'Gagal mengirim ulang kode OTP. Silakan coba beberapa saat lagi.']);
         }

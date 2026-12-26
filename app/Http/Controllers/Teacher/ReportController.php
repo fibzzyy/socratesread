@@ -115,14 +115,15 @@ Data Hasil Belajar Siswa:
 
 Tugas:
 Susun ringkasan analisis diagnostik pembelajaran (Learning Diagnostics) dalam 2-3 paragraf ringkas, tajam, dan solutif berbahasa Indonesia:
-1. Analisis Penguasaan Konsep: Bagian mana yang sudah dikuasai mayoritas siswa dengan baik.
-2. Analisis Titik Lemah / Miskonsepsi: Di mana letak kendala pemahaman atau penalaran kritis (misal analisis sebab-akibat, perbandingan, atau studi kasus).
+1. Capaian: Materi mana yang rata-ratanya paling baik menurut data di atas.
+2. Titik lemah: Materi mana yang rata-rata atau ketuntasannya paling rendah. Data tidak memuat jenis kesalahan siswa, jadi jangan menyebut miskonsepsi tertentu.
 3. Rekomendasi Tindak Lanjut Pedagogis: Langkah konkret yang disarankan untuk guru lakukan di pertemuan berikutnya (misal apersepsi, kuis remedial terarah, atau scaffolding studi kasus).
 PROMPT;
 
                 $diagnostic = $languageModel->respond(
                     [['role' => 'user', 'content' => $prompt]],
-                    'Kamu adalah Konsultan Evaluasi & Diagnostik Pembelajaran Berbasis AI untuk Guru.'
+                    'Kamu adalah Konsultan Evaluasi & Diagnostik Pembelajaran Berbasis AI untuk Guru. Gunakan HANYA angka yang diberikan. Jangan mengarang data, nama siswa, atau miskonsepsi yang tidak terlihat dari data; sebut sebagai dugaan bila perlu.',
+                    ['max_output_tokens' => 900, 'timeout' => 20]
                 );
             } catch (\Throwable $e) {
                 \Illuminate\Support\Facades\Log::warning('Learning diagnostics AI failed: ' . $e->getMessage());
@@ -148,7 +149,17 @@ PROMPT;
             ]);
         }
 
-        $fallbackDiagnostic = "Berdasarkan rekap capaian {$className} pada materi {$category}, rata-rata pencapaian kelas berada di angka {$classAvg}/100 dengan tingkat ketuntasan {$passRate}%. Mayoritas siswa menunjukkan pemahaman yang cukup stabil pada konsep dasar materi.\n\nNamun demikian, siswa yang belum mencapai KKM memerlukan perhatian khusus pada soal-soal penalaran tingkat tinggi (HOTS) dan evaluasi hubungan kausal antar-bagian materi.\n\nDisarankan untuk memberikan penekanan konsep (scaffolding) dan ulasan terarah selama 10–15 menit di awal pertemuan berikutnya sebelum memulai bab baru.";
+        // Tanpa AI hanya angka yang disebut; menyimpulkan pemahaman siswa dari sini berarti mengarang.
+        $scored = array_filter($reportData['docStats'], fn (array $stat): bool => $stat['average'] !== null);
+        if ($scored === []) {
+            $fallbackDiagnostic = "Belum ada nilai untuk {$className} pada {$category}, jadi belum ada yang bisa dianalisis.";
+        } else {
+            asort($scored);
+            $weakest = $docs->firstWhere('id', array_key_first($scored));
+            $lowest = reset($scored);
+            $fallbackDiagnostic = "Rata-rata {$className} pada {$category} adalah {$classAvg}/100 dengan ketuntasan {$passRate}% (KKM 75).\n\n"
+                ."Materi dengan rata-rata terendah: \"{$weakest->title}\" ({$lowest['average']}/100, dikerjakan {$lowest['completed_count']} dari {$totalStudents} siswa). Tinjau materi ini lebih dulu di pertemuan berikutnya.";
+        }
 
         return response()->json([
             'success' => true,
@@ -156,8 +167,9 @@ PROMPT;
             'category' => $category,
             'class_average' => $classAvg,
             'pass_rate' => $passRate,
-            'diagnostic' => trim($fallbackDiagnostic),
+            'diagnostic' => $fallbackDiagnostic,
             'cached' => false,
+            'ai_generated' => false,
         ]);
     }
 
@@ -283,7 +295,9 @@ PROMPT;
                         $hasChal = isset($challengeSubmissions[$key]);
                         $hasQuiz = isset($quizAttempts[$key]);
 
-                        $reviewMatrix[$sId][$dId] = $hasChal && $challengeSubmissions[$key]->needsReview();
+                        if ($hasChal) {
+                            $reviewMatrix[$sId][$dId] = $challengeSubmissions[$key]->needsReview();
+                        }
 
                         if ($hasChal && $hasQuiz) {
                             $scoreMatrix[$sId][$dId] = (int) round(($challengeSubmissions[$key]->score + $quizAttempts[$key]->best_score) / 2);

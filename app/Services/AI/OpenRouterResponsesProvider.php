@@ -81,6 +81,11 @@ class OpenRouterResponsesProvider implements LanguageModel
                 $chatResponse = $http->post($baseUrl . '/chat/completions', $chatPayload);
 
                 if ($chatResponse->successful()) {
+                    if ($chatResponse->json('choices.0.finish_reason') === 'content_filter') {
+                        $attempt = $maxAttempts;
+                        throw new RuntimeException('OpenRouter blocked the response: content_filter.');
+                    }
+
                     $content = $chatResponse->json('choices.0.message.content');
                     if (is_string($content) && trim($content) !== '') {
                         // Bersihkan tag <think>...</think>, <thought>...</thought>, [THINK] jika model reasoning menyertakannya

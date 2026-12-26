@@ -49,6 +49,11 @@ return [
         'base_url' => env('GEMINI_BASE_URL', 'https://generativelanguage.googleapis.com/v1beta'),
     ],
 
+    // Vercel menolak badan permintaan di atas 4,5 MB, jadi di sana nilainya diturunkan lewat vercel.json.
+    'pdf' => [
+        'max_kilobytes' => (int) env('PDF_MAX_KILOBYTES', 51200),
+    ],
+
     'brevo' => [
         'api_key' => env('BREVO_API_KEY'),
         'endpoint' => env('BREVO_API_ENDPOINT', 'https://api.brevo.com/v3/smtp/email'),

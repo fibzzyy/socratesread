@@ -48,6 +48,8 @@ class RegisteredUserController extends Controller
             'password' => ['required', 'confirmed', Password::min(8)],
             'nisn' => ['required', 'string', 'max:50'],
             'entry_grade' => ['required', 'integer', 'in:10,11,12'],
+            'terms' => ['accepted'],
+            'guardian_consent' => ['accepted'],
         ];
 
         $messages = [
@@ -61,14 +63,14 @@ class RegisteredUserController extends Controller
             'nisn.required' => 'NISN wajib diisi untuk akun siswa.',
             'entry_grade.required' => 'Pilih tingkat kelas Anda saat ini.',
             'entry_grade.in' => 'Tingkat kelas harus Kelas 10, 11, atau 12.',
+            'terms.accepted' => 'Setujui ketentuan dan kebijakan privasi untuk mendaftar.',
+            'guardian_consent.accepted' => 'Izin orang tua atau wali wajib ada sebelum mendaftar.',
             'password.required' => 'Kata sandi wajib diisi.',
             'password.confirmed' => 'Konfirmasi kata sandi tidak cocok.',
             'password.min' => 'Kata sandi minimal 8 karakter.',
         ];
 
         $validated = $request->validate($rules, $messages);
-
-        $otp = sprintf('%06d', random_int(100000, 999999));
 
         $enrollmentYear = User::academicYear();
         $entryGrade = (int) $validated['entry_grade'];
@@ -87,11 +89,11 @@ class RegisteredUserController extends Controller
                 'enrollment_year' => $enrollmentYear,
                 'graduation_year' => $graduationYear,
                 'password' => Hash::make($validated['password']),
-                'otp_code' => $otp,
-                'otp_expires_at' => now()->addMinutes(15),
                 'email_verified_at' => null,
+                'privacy_consent_at' => now(),
             ]
         );
+        $otp = $user->issueOtp();
 
         $this->otpAttemptLimiter->clear("email_verify:{$user->id}");
 
@@ -100,10 +102,7 @@ class RegisteredUserController extends Controller
         } catch (\Throwable $e) {
             Log::error('Gagal mengirim email OTP pendaftaran: ' . $e->getMessage());
 
-            $user->update([
-                'otp_code' => null,
-                'otp_expires_at' => null,
-            ]);
+            $user->clearOtp();
             $request->session()->forget(['pending_user_id', 'pending_user_fingerprint']);
 
             return back()

@@ -200,7 +200,7 @@
 
                     const json = await res.json();
                     if (res.ok && json.success) {
-                        content.textContent = json.diagnostic;
+                        content.textContent = (json.ai_generated === false ? 'AI sedang tidak tersedia. Ringkasan ini dihitung dari data nilai saja.\n\n' : '') + json.diagnostic;
                         box.classList.remove('hidden');
                         btnText.textContent = 'Perbarui Diagnostik AI';
                     } else {
@@ -360,8 +360,9 @@
                                             <span class="inline-block min-w-8 py-0.5 px-1.5 rounded text-xs font-bold {{ $score >= $kkm ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-rose-50 text-rose-700 border border-rose-200' }}">
                                                 {{ $score }}
                                             </span>
-                                            @if ($report['needs_review'][$doc->id] ?? false)
-                                                <span class="mt-1 block text-xs font-semibold text-amber-700" title="Sebagian esai dinilai rumus cadangan karena AI tidak tersedia">Perlu ditinjau</span>
+                                            {{-- Kunci needs_review hanya ada bila siswa punya nilai Tantangan Guru --}}
+                                            @if (isset($report['needs_review'][$doc->id]))
+                                                <a href="{{ route('teacher.challenge_review.show', [$doc, $stu]) }}" class="mt-1 block text-xs font-semibold underline {{ $report['needs_review'][$doc->id] ? 'text-amber-700' : 'text-slate-500' }}" title="{{ $report['needs_review'][$doc->id] ? 'Sebagian esai dinilai rumus cadangan karena AI tidak tersedia' : 'Lihat jawaban dan ubah nilai' }}">{{ $report['needs_review'][$doc->id] ? 'Perlu ditinjau' : 'Tinjau' }}</a>
                                             @endif
                                         @else
                                             <span class="text-slate-300 font-medium" title="Belum mengerjakan">—</span>

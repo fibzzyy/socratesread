@@ -14,8 +14,19 @@ use Illuminate\Support\Facades\Mail;
 use Illuminate\Validation\Rules\Password;
 use Illuminate\View\View;
 
+/**
+ * Email yang tidak terdaftar melewati alur dan pesan yang sama dengan email terdaftar,
+ * supaya halaman ini tidak bisa dipakai memeriksa siapa saja yang punya akun.
+ */
 class PasswordResetController extends Controller
 {
+    private const SESSION_KEYS = [
+        'password_reset_user_id',
+        'password_reset_unknown_email',
+        'password_reset_unknown_active',
+        'password_reset_otp_verified',
+    ];
+
     public function __construct(
         private readonly OtpAttemptLimiter $otpAttemptLimiter,
     ) {}
@@ -28,60 +39,43 @@ class PasswordResetController extends Controller
     public function sendOtp(Request $request): RedirectResponse
     {
         $validated = $request->validate([
-            'email' => ['required', 'string', 'lowercase', 'email'],
+            'email' => ['required', 'string', 'lowercase', 'email', 'max:255'],
         ], [
             'email.required' => 'Alamat email wajib diisi.',
             'email.email' => 'Format alamat email tidak valid.',
         ]);
 
-        if ($this->isDemoAccount($validated['email'])) {
+        if (User::isDemoEmail($validated['email'])) {
             return back()
                 ->withInput($request->only('email'))
                 ->withErrors(['email' => 'Akun demo tidak dapat melakukan reset kata sandi.']);
         }
 
-        $request->validate([
-            'email' => ['exists:users,email'],
-        ], [
-            'email.exists' => 'Alamat email tersebut tidak terdaftar pada sistem kami.',
-        ]);
+        $email = trim($validated['email']);
+        $user = User::where('email', $email)->first();
+        $request->session()->forget(self::SESSION_KEYS);
 
-        $user = User::where('email', trim($validated['email']))->firstOrFail();
-
-        $this->otpAttemptLimiter->clear("password_reset:{$user->id}");
-
-        $otp = sprintf('%06d', random_int(100000, 999999));
-        $user->update([
-            'otp_code' => $otp,
-            'otp_expires_at' => now()->addMinutes(15),
-        ]);
-
-        try {
-            Mail::to($user->email)->send(new ResetPasswordOtpMail($user, $otp));
-        } catch (\Throwable $e) {
-            Log::error('Gagal mengirim email OTP reset password: ' . $e->getMessage());
-
-            $user->update([
-                'otp_code' => null,
-                'otp_expires_at' => null,
+        if (! $user) {
+            $request->session()->put([
+                'password_reset_unknown_email' => $email,
+                'password_reset_unknown_active' => true,
             ]);
-            $request->session()->forget(['password_reset_user_id', 'password_reset_otp_verified']);
-
+            $this->otpAttemptLimiter->clear($this->scope(new User(['email' => $email])));
+        } elseif (! $this->sendCode($user)) {
             return back()
                 ->withInput($request->only('email'))
                 ->withErrors(['email' => 'Gagal mengirim kode OTP pemulihan ke email Anda. Silakan coba beberapa saat lagi.']);
+        } else {
+            $request->session()->put('password_reset_user_id', $user->id);
         }
 
-        $request->session()->put('password_reset_user_id', $user->id);
-        $request->session()->forget('password_reset_otp_verified');
-
-        return redirect()->route('password.otp')->with('status', 'Kode OTP 6 digit telah dikirimkan ke email Anda (' . $user->email . ').');
+        return redirect()->route('password.otp')
+            ->with('status', 'Jika '.$email.' terdaftar, kode OTP 6 digit sudah dikirim ke sana.');
     }
 
     public function showVerifyOtpForm(Request $request): View|RedirectResponse
     {
-        $userId = $request->session()->get('password_reset_user_id');
-        $user = $userId ? User::find($userId) : null;
+        $user = $this->requestedUser($request);
 
         if (! $user) {
             return redirect()->route('password.request')->withErrors([
@@ -100,8 +94,7 @@ class PasswordResetController extends Controller
 
     public function verifyOtp(Request $request): RedirectResponse
     {
-        $userId = $request->session()->get('password_reset_user_id');
-        $user = $userId ? User::find($userId) : null;
+        $user = $this->requestedUser($request);
 
         if (! $user) {
             return redirect()->route('password.request')->withErrors([
@@ -116,20 +109,27 @@ class PasswordResetController extends Controller
             'otp.size' => 'Kode OTP harus berupa 6 digit angka.',
         ]);
 
-        if (! $user->otp_code || ! $user->otp_expires_at || $user->otp_expires_at->isPast()) {
+        $scope = $this->scope($user);
+
+        if ($this->otpAttemptLimiter->blocked($scope)) {
+            return back()->withErrors(['otp' => OtpAttemptLimiter::BLOCKED_MESSAGE])->withInput();
+        }
+
+        $hasActiveCode = $user->exists
+            ? $user->hasActiveOtp()
+            : $request->session()->get('password_reset_unknown_active') === true;
+
+        if (! $hasActiveCode) {
             return back()->withErrors(['otp' => 'Kode OTP tidak valid atau telah kedaluwarsa. Silakan minta kode baru.'])->withInput();
         }
 
-        $scope = "password_reset:{$user->id}";
-
-        if (! hash_equals((string) $user->otp_code, (string) $validated['otp'])) {
+        if (! $user->otpMatches($validated['otp'])) {
             $attempts = $this->otpAttemptLimiter->recordFailure($scope);
 
             if ($attempts >= OtpAttemptLimiter::MAX_ATTEMPTS) {
-                $user->update([
-                    'otp_code' => null,
-                    'otp_expires_at' => null,
-                ]);
+                $user->exists
+                    ? $user->clearOtp()
+                    : $request->session()->forget('password_reset_unknown_active');
                 $this->otpAttemptLimiter->clear($scope);
 
                 return back()->withErrors([
@@ -142,13 +142,8 @@ class PasswordResetController extends Controller
             ])->withInput();
         }
 
-        $this->otpAttemptLimiter->clear($scope);
-
-        $user->update([
-            'otp_code' => null,
-            'otp_expires_at' => null,
-        ]);
-
+        $this->otpAttemptLimiter->clearAfterSuccess($scope);
+        $user->clearOtp();
         $request->session()->put('password_reset_otp_verified', true);
 
         return redirect()->route('password.reset')->with('status', 'Kode OTP berhasil diverifikasi. Silakan buat kata sandi baru Anda.');
@@ -156,8 +151,7 @@ class PasswordResetController extends Controller
 
     public function showResetForm(Request $request): View|RedirectResponse
     {
-        $userId = $request->session()->get('password_reset_user_id');
-        $user = $userId ? User::find($userId) : null;
+        $user = $this->requestedUser($request);
 
         if (! $user) {
             return redirect()->route('password.request')->withErrors([
@@ -178,8 +172,7 @@ class PasswordResetController extends Controller
 
     public function resetPassword(Request $request): RedirectResponse
     {
-        $userId = $request->session()->get('password_reset_user_id');
-        $user = $userId ? User::find($userId) : null;
+        $user = $this->requestedUser($request);
 
         if (! $user) {
             return redirect()->route('password.request')->withErrors([
@@ -187,7 +180,7 @@ class PasswordResetController extends Controller
             ]);
         }
 
-        if ($request->session()->get('password_reset_otp_verified') !== true) {
+        if (! $user->exists || $request->session()->get('password_reset_otp_verified') !== true) {
             return redirect()->route('password.otp')->withErrors([
                 'otp' => 'Silakan verifikasi kode OTP terlebih dahulu sebelum memperbarui kata sandi.',
             ]);
@@ -207,48 +200,33 @@ class PasswordResetController extends Controller
             'otp_expires_at' => null,
         ]);
 
-        $request->session()->forget(['password_reset_user_id', 'password_reset_otp_verified']);
+        $request->session()->forget(self::SESSION_KEYS);
 
         return redirect()->route('login')->with('status', 'Kata sandi berhasil diperbarui! Silakan masuk dengan kata sandi baru Anda.');
     }
 
     public function resendOtp(Request $request): RedirectResponse
     {
-        $userId = $request->session()->get('password_reset_user_id');
-        $user = $userId ? User::find($userId) : null;
+        $user = $this->requestedUser($request);
 
         if (! $user) {
             return redirect()->route('password.request');
         }
 
-        if ($this->isDemoAccount((string) $user->email)) {
-            $request->session()->forget(['password_reset_user_id', 'password_reset_otp_verified']);
+        if ($user->isDemoAccount()) {
+            $request->session()->forget(self::SESSION_KEYS);
 
             return redirect()->route('password.request')->withErrors([
                 'email' => 'Akun demo tidak dapat melakukan reset kata sandi.',
             ]);
         }
 
-        $this->otpAttemptLimiter->clear("password_reset:{$user->id}");
-
-        $otp = sprintf('%06d', random_int(100000, 999999));
-        $user->update([
-            'otp_code' => $otp,
-            'otp_expires_at' => now()->addMinutes(15),
-        ]);
-
         $request->session()->forget('password_reset_otp_verified');
 
-        try {
-            Mail::to($user->email)->send(new ResetPasswordOtpMail($user, $otp));
-        } catch (\Throwable $e) {
-            Log::error('Gagal mengirim ulang email OTP reset password: ' . $e->getMessage());
-
-            $user->update([
-                'otp_code' => null,
-                'otp_expires_at' => null,
-            ]);
-
+        if (! $user->exists) {
+            $this->otpAttemptLimiter->clear($this->scope($user));
+            $request->session()->put('password_reset_unknown_active', true);
+        } elseif (! $this->sendCode($user)) {
             return redirect()->route('password.otp')->withErrors([
                 'otp' => 'Gagal mengirim ulang kode OTP. Silakan coba beberapa saat lagi.',
             ]);
@@ -257,13 +235,39 @@ class PasswordResetController extends Controller
         return redirect()->route('password.otp')->with('status', 'Kode OTP baru telah dikirimkan ke email Anda.');
     }
 
-    private function isDemoAccount(string $email): bool
+    /** Akun yang meminta reset di sesi ini, atau model kosong bila emailnya tidak terdaftar. */
+    private function requestedUser(Request $request): ?User
     {
-        $demoAccounts = array_map(
-            static fn (string $account): string => strtolower(trim($account)),
-            config('auth.demo_accounts', ['guru.demo@socratesread.id', 'siswa.demo@socratesread.id'])
-        );
+        $session = $request->session();
 
-        return in_array(strtolower(trim($email)), $demoAccounts, true);
+        if ($userId = $session->get('password_reset_user_id')) {
+            return User::find($userId);
+        }
+
+        $email = $session->get('password_reset_unknown_email');
+
+        return $email ? new User(['email' => $email]) : null;
+    }
+
+    private function sendCode(User $user): bool
+    {
+        $this->otpAttemptLimiter->clear($this->scope($user));
+        $otp = $user->issueOtp();
+
+        try {
+            Mail::to($user->email)->send(new ResetPasswordOtpMail($user, $otp));
+        } catch (\Throwable $e) {
+            Log::error('Gagal mengirim email OTP reset password: ' . $e->getMessage());
+            $user->clearOtp();
+
+            return false;
+        }
+
+        return true;
+    }
+
+    private function scope(User $user): string
+    {
+        return 'password_reset:'.($user->id ?? sha1((string) $user->email));
     }
 }

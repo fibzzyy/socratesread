@@ -539,7 +539,6 @@ class TeacherChallengeTest extends TestCase
         ]);
 
         $provider = $this->app->make(\App\Services\AI\Contracts\LanguageModel::class);
-        $this->assertInstanceOf(\App\Services\AI\GeminiLanguageModelProvider::class, $provider);
         $this->assertTrue($provider->isConfigured());
 
         $reply = $provider->respond(

@@ -9,6 +9,7 @@ use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Support\Facades\URL;
 
 class User extends Authenticatable
 {
@@ -16,6 +17,9 @@ class User extends Authenticatable
     use HasFactory, Notifiable;
 
     public const DEMO_EMAILS = ['guru.demo@socratesread.id', 'siswa.demo@socratesread.id'];
+
+    /** Kata sandi akun contoh yang pernah tertulis di repo publik, jadi siapa pun bisa mengetahuinya. */
+    public const PUBLISHED_PASSWORD = 'password123';
 
     public static function isDemoEmail(?string $email): bool
     {
@@ -34,6 +38,49 @@ class User extends Authenticatable
     public function isDemoAccount(): bool
     {
         return self::isDemoEmail($this->email);
+    }
+
+    /** Saat mode demo mati, akun demo dan akun contoh dengan kata sandi publik tidak boleh dipakai masuk. */
+    public function isLockedSampleAccount(string $password): bool
+    {
+        if (config('auth.demo_instant_login')) {
+            return false;
+        }
+
+        return $this->isDemoAccount()
+            || ($password === self::PUBLISHED_PASSWORD && str_ends_with(strtolower((string) $this->email), '@socratesread.id'));
+    }
+
+    /** Membuat kode OTP baru. Hanya sidiknya yang disimpan, sehingga isi basis data tidak bisa dipakai masuk. */
+    public function issueOtp(int $ttlMinutes = 15): string
+    {
+        $otp = (string) random_int(100000, 999999);
+        $this->update([
+            'otp_code' => $this->hashOtp($otp),
+            'otp_expires_at' => now()->addMinutes($ttlMinutes),
+        ]);
+
+        return $otp;
+    }
+
+    public function hasActiveOtp(): bool
+    {
+        return $this->otp_code && $this->otp_expires_at?->isFuture();
+    }
+
+    public function otpMatches(string $otp): bool
+    {
+        return $this->hasActiveOtp() && hash_equals((string) $this->otp_code, $this->hashOtp($otp));
+    }
+
+    public function clearOtp(): void
+    {
+        $this->update(['otp_code' => null, 'otp_expires_at' => null]);
+    }
+
+    private function hashOtp(string $otp): string
+    {
+        return hash_hmac('sha256', $this->id.'|'.$otp, (string) config('app.key'));
     }
 
     /**
@@ -60,6 +107,7 @@ class User extends Authenticatable
         'otp_code',
         'otp_expires_at',
         'email_verified_at',
+        'privacy_consent_at',
     ];
 
     public function readingSessions(): HasMany
@@ -100,7 +148,7 @@ class User extends Authenticatable
             return null;
         }
 
-        return route('avatar', ['user' => $this->id, 'v' => $this->updated_at?->timestamp]);
+        return $this->signedImageUrl('avatar');
     }
 
     public function coverUrl(): ?string
@@ -109,7 +157,13 @@ class User extends Authenticatable
             return null;
         }
 
-        return route('cover', ['user' => $this->id, 'v' => $this->updated_at?->timestamp]);
+        return $this->signedImageUrl('cover');
+    }
+
+    /** Ditandatangani agar foto tidak bisa dibuka dengan menebak nomor akun. */
+    private function signedImageUrl(string $route): string
+    {
+        return URL::signedRoute($route, ['user' => $this->id, 'v' => $this->updated_at?->timestamp], absolute: false);
     }
 
     public function initials(): string
@@ -224,6 +278,8 @@ class User extends Authenticatable
     protected $hidden = [
         'password',
         'remember_token',
+        'otp_code',
+        'otp_expires_at',
     ];
 
     /**
@@ -236,6 +292,7 @@ class User extends Authenticatable
         return [
             'email_verified_at' => 'datetime',
             'otp_expires_at' => 'datetime',
+            'privacy_consent_at' => 'datetime',
             'password' => 'hashed',
             'entry_grade' => 'integer',
             'enrollment_year' => 'integer',

@@ -12,6 +12,11 @@ class StoreDocumentRequest extends FormRequest
         return $this->user()?->role === 'teacher';
     }
 
+    public static function maxSizeLabel(): string
+    {
+        return rtrim(rtrim(number_format((int) config('services.pdf.max_kilobytes') / 1024, 1, ',', ''), '0'), ',').' MB';
+    }
+
     public function rules(): array
     {
         return [
@@ -28,16 +33,18 @@ class StoreDocumentRequest extends FormRequest
             'has_teacher_challenges_toggle' => ['nullable'],
             'enable_teacher_challenges' => ['nullable', 'boolean'],
             'curated_body' => ['nullable', 'string', 'max:200000'],
-            'file' => ['required', 'file', File::types(['pdf'])->max('50mb')],
+            'file' => ['required', 'file', File::types(['pdf'])->max((int) config('services.pdf.max_kilobytes'))],
         ];
     }
 
     public function messages(): array
     {
+        $limit = self::maxSizeLabel();
+
         return [
             'file.required' => 'Pilih file PDF terlebih dahulu.',
-            'file.max' => 'Ukuran PDF maksimal 50 MB.',
-            'file.*' => 'File harus berupa PDF yang valid dan berukuran maksimal 50 MB.',
+            'file.max' => "Ukuran PDF maksimal {$limit}.",
+            'file.*' => "File harus berupa PDF yang valid dan berukuran maksimal {$limit}.",
         ];
     }
 }

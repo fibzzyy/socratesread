@@ -13,6 +13,10 @@ use Throwable;
 
 class DocumentAiProcessor
 {
+    /** Bagian istilah soal bawaan yang harus ditemukan di bacaan. */
+    private const BANK_MIN_AVERAGE_SUPPORT = 0.25;
+    private const BANK_MIN_ITEM_SUPPORT = 0.1;
+
     protected ReadingMaterialFormatter $formatter;
     protected SemanticSimilarityEvaluator $similarity;
 
@@ -73,8 +77,9 @@ class DocumentAiProcessor
                         // Untuk outline slide presentasi, terima teks bacaan jika AI menyediakannya
                         if ($aiBodyLen > 0) {
                             $aiResult['cleaned_body'] = $this->formatter->format($aiBody);
+                            $aiResult['is_ai_expanded'] = true;
                         } else {
-                            $aiResult['cleaned_body'] = $this->formatter->expandSparseSlideOutline($cleanedFullBody, $title, $category);
+                            $aiResult['cleaned_body'] = $cleanedFullBody;
                         }
                     } else {
                         // Jangan pernah membiarkan AI memotong atau meringkas isi teks materi asli
@@ -101,7 +106,7 @@ class DocumentAiProcessor
             }
         }
 
-        return $this->processWithHeuristics($cleanedFullBody, $title, $category, $isSparse);
+        return $this->processWithHeuristics($cleanedFullBody, $title, $category);
     }
 
     /**
@@ -409,7 +414,7 @@ INSTRUCTIONS;
         $formattedBody = $this->cleanText($body);
 
         $structured = $this->generateStructuredTeacherChallenges($formattedBody, $title, $category);
-        if (! empty($structured)) {
+        if (count($structured ?? []) >= 5) {
             return $structured;
         }
 
@@ -752,7 +757,7 @@ INSTRUCTIONS;
     /**
      * Memastikan bank soal kuis dokumen memiliki minimal $targetCount soal tanpa menimpa soal yang sudah ada.
      */
-    public function ensureQuizQuestionsForDocument(Document $document, int $targetCount): void
+    public function ensureQuizQuestionsForDocument(Document $document, int $targetCount, bool $allowAi = true): void
     {
         $targetCount = min(50, max(5, $targetCount));
         $existingQuestions = $document->quizQuestions()->orderBy('sequence')->get();
@@ -771,7 +776,7 @@ INSTRUCTIONS;
         $nextSeq = (int) ($document->quizQuestions()->max('sequence') ?? 0) + 1;
         $toInsert = [];
 
-        if ($this->languageModel->isConfigured()) {
+        if ($allowAi && $this->languageModel->isConfigured()) {
             @set_time_limit(180);
             $batchTarget = min($needed + 5, 20);
             try {
@@ -780,7 +785,7 @@ INSTRUCTIONS;
                     $document->title,
                     $document->category,
                     $batchTarget,
-                    45
+                    25
                 );
                 if (is_array($aiItems)) {
                     foreach ($aiItems as $item) {
@@ -1105,12 +1110,10 @@ INSTRUCTIONS;
      *     quiz_questions: array<int, array{sequence: int, question: string, options: array<int, array{key: string, text: string}>, correct_answer: string, explanation: string}>
      * }
      */
-    public function processWithHeuristics(string $rawText, string $title, ?string $category = null, bool $isSparse = false): array
+    public function processWithHeuristics(string $rawText, string $title, ?string $category = null): array
     {
+        // Teks guru dipakai apa adanya. Tanpa AI, melengkapi slide singkat berarti mengarang isi.
         $body = $this->cleanText($rawText);
-        if ($isSparse || $this->isSparseOutline($body)) {
-            $body = $this->formatter->expandSparseSlideOutline($body, $title, $category);
-        }
 
         return [
             'cleaned_body' => $body,
@@ -1237,6 +1240,53 @@ INSTRUCTIONS;
      * @return array<int, array{type: string, question: string, context: null, rubric: string, reference_excerpt: string, difficulty: string, difficulty_weight: int}>|null
      */
     public function generateStructuredTeacherChallenges(string $body, string $title, ?string $category = null): ?array
+    {
+        $challenges = $this->structuredTeacherChallengeBank($body, $title, $category) ?? [];
+
+        return $this->keepItemsSupportedByBody(
+            $challenges,
+            $body,
+            fn (array $challenge): string => (string) $challenge['reference_excerpt']
+        ) ?: null;
+    }
+
+    /**
+     * Bank soal bawaan disusun dari materi tertentu, sedangkan pemicunya hanya judul atau satu-dua kata.
+     * Bank ditolak bila istilahnya jarang ada di bacaan guru; butir yang nyaris tak berkaitan dibuang.
+     * Ambangnya diukur dari contoh: bacaan yang cocok rata-rata di atas 0,28, yang salah topik di bawah 0,1.
+     *
+     * @param array<int, array<string, mixed>> $items
+     * @param callable(array<string, mixed>): string $textOf
+     * @return array<int, array<string, mixed>>
+     */
+    private function keepItemsSupportedByBody(array $items, string $body, callable $textOf): array
+    {
+        if ($items === []) {
+            return [];
+        }
+
+        $bodyLower = mb_strtolower($body);
+        $support = array_map(function (array $item) use ($bodyLower, $textOf): float {
+            preg_match_all('/\p{L}{5,}/u', mb_strtolower($textOf($item)), $matches);
+            $terms = array_unique($matches[0]);
+
+            return $terms === []
+                ? 1.0
+                : count(array_filter($terms, fn (string $term): bool => str_contains($bodyLower, $term))) / count($terms);
+        }, $items);
+
+        if (array_sum($support) / count($support) < self::BANK_MIN_AVERAGE_SUPPORT) {
+            return [];
+        }
+
+        return array_values(array_filter(
+            $items,
+            fn (int|string $key): bool => $support[$key] >= self::BANK_MIN_ITEM_SUPPORT,
+            ARRAY_FILTER_USE_KEY
+        ));
+    }
+
+    private function structuredTeacherChallengeBank(string $body, string $title, ?string $category = null): ?array
     {
         $bodyLower = mb_strtolower($body);
         $titleLower = mb_strtolower($title);
@@ -1697,14 +1747,14 @@ INSTRUCTIONS;
      */
     public function generateHeuristicTeacherChallengeSuggestions(string $body, string $title, ?string $category = null): array
     {
-        $structured = $this->generateStructuredTeacherChallenges($body, $title, $category);
-        if (! empty($structured)) {
+        $structured = $this->generateStructuredTeacherChallenges($body, $title, $category) ?? [];
+        if (count($structured) >= 5) {
             return $structured;
         }
 
-        $questions = $this->generateHeuristicQuestions($body, $title, $category);
+        $questions = array_slice($this->generateHeuristicQuestions($body, $title, $category), 0, 5 - count($structured));
 
-        return array_map(function (array $q): array {
+        return array_merge($structured, array_map(function (array $q): array {
             $diff = $q['difficulty'] ?? 'medium';
 
             return [
@@ -1716,7 +1766,7 @@ INSTRUCTIONS;
                 'difficulty' => $diff,
                 'difficulty_weight' => TeacherChallenge::weightForDifficulty($diff),
             ];
-        }, $questions);
+        }, $questions));
     }
 
     /**
@@ -4269,6 +4319,12 @@ INSTRUCTIONS;
             ];
             $items = $proposalPool;
         }
+
+        $items = $this->keepItemsSupportedByBody(
+            $items,
+            $body,
+            fn (array $item): string => $item['question'].' '.$item['correct']
+        );
 
         if (empty($items)) {
             return null;

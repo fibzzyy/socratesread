@@ -609,6 +609,7 @@ class ProfileSettingsTest extends TestCase
                 'password' => 'DemoPassword123',
             ]);
 
+            $this->flushSession();
             $this->actingAs($user)->get(route('settings.profile'))
                 ->assertOk()
                 ->assertSee('Alamat Email')

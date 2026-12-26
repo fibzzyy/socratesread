@@ -15,6 +15,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\View\View;
 
 class StudentTeacherChallengeController extends Controller
@@ -154,6 +155,23 @@ class StudentTeacherChallengeController extends Controller
         ]);
     }
 
+    /**
+     * Bobot soal berubah bila guru menambah atau menghapus soal lain setelah draf ini dinilai.
+     *
+     * @param array<string, mixed> $entry
+     * @return array<string, mixed>
+     */
+    private function rescaleToCurrentPoints(array $entry, float $currentMax): array
+    {
+        $gradedMax = (float) ($entry['points_max'] ?? 0);
+        if ($gradedMax > 0 && $currentMax > 0 && abs($gradedMax - $currentMax) > 0.001) {
+            $entry['points_earned'] = round((float) ($entry['points_earned'] ?? 0) / $gradedMax * $currentMax, 2);
+            $entry['points_max'] = $currentMax;
+        }
+
+        return $entry;
+    }
+
     public function submit(
         Request $request,
         Document $document,
@@ -168,6 +186,11 @@ class StudentTeacherChallengeController extends Controller
 
             abort(404);
         }
+
+        $submittedAnswers = $request->validate([
+            'answers' => ['nullable', 'array'],
+            'answers.*' => ['nullable', 'string'],
+        ])['answers'] ?? [];
 
         $challenges = $document->teacherChallenges()->orderBy('sequence')->get();
 
@@ -197,7 +220,6 @@ class StudentTeacherChallengeController extends Controller
 
         @set_time_limit(180);
 
-        $submittedAnswers = $request->input('answers', []);
         $totalQuestions = $challenges->count();
         $pointsMap = $scoring->distributePoints($challenges);
         $maxRewardXp = $scoring->calculateMaxRewardXp($challenges);
@@ -212,7 +234,7 @@ class StudentTeacherChallengeController extends Controller
 
         foreach ($challenges as $challenge) {
             if (isset($existingDraftAnswers[$challenge->id]) && is_array($existingDraftAnswers[$challenge->id])) {
-                $entry = $existingDraftAnswers[$challenge->id];
+                $entry = $this->rescaleToCurrentPoints($existingDraftAnswers[$challenge->id], (float) ($pointsMap[$challenge->id] ?? 0));
                 $answersBreakdown[$challenge->id] = $entry;
                 $totalEarnedScore += (float) ($entry['points_earned'] ?? 0.0);
                 continue;
@@ -266,7 +288,7 @@ class StudentTeacherChallengeController extends Controller
             [
                 'document_id' => $document->id,
                 'xp_awarded' => $earnedXp,
-                'summary' => "Menyelesaikan Tantangan Guru: {$document->title} (Skor {$finalScore}/100)",
+                'summary' => Str::limit("Menyelesaikan Tantangan Guru (Skor {$finalScore}/100): {$document->title}", 175),
                 'activity_date' => now()->toDateString(),
                 'updated_at' => now(),
                 'created_at' => now(),

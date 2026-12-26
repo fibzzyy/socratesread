@@ -1154,6 +1154,7 @@
                     <h4 class="text-xs font-bold uppercase tracking-wider text-slate-200">Navigasi Halaman</h4>
                     <ul class="space-y-2 text-sm">
                         <li><a href="#filosofi" class="hover:text-blue-400 transition">Filosofi Sokratik</a></li>
+                        <li><a href="{{ route('privacy') }}" class="hover:text-blue-400 transition">Kebijakan Privasi</a></li>
                         <li><a href="#fitur" class="hover:text-blue-400 transition">Fitur Utama</a></li>
                         <li><a href="#demo-sokratik" class="hover:text-blue-400 transition">Simulasi Nalar</a></li>
                         <li><a href="#ruang-guru" class="hover:text-blue-400 transition">Portal Pendidik</a></li>

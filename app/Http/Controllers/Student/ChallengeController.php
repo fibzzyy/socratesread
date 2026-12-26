@@ -19,8 +19,9 @@ class ChallengeController extends Controller
 {
     public function show(Request $request): View|RedirectResponse
     {
-        $userId = auth()->user()->id;
-        $sessionId = $request->query('session');
+        $user = $request->user();
+        $userId = $user->id;
+        $sessionId = $request->integer('session');
 
         if ($sessionId) {
             $session = ReadingSession::query()
@@ -33,6 +34,7 @@ class ChallengeController extends Controller
             $session = ReadingSession::query()
                 ->with(['document.questions', 'answers'])
                 ->where('user_id', $userId)
+                ->whereHas('document', fn ($documents) => $documents->accessibleTo($user))
                 ->where('status', 'in_progress')
                 ->latest('started_at')
                 ->first();
@@ -42,6 +44,7 @@ class ChallengeController extends Controller
                 $session = ReadingSession::query()
                     ->with(['document.questions', 'answers'])
                     ->where('user_id', $userId)
+                    ->whereHas('document', fn ($documents) => $documents->accessibleTo($user))
                     ->where('status', 'completed')
                     ->latest('completed_at')
                     ->first();
@@ -54,10 +57,11 @@ class ChallengeController extends Controller
 
         abort_unless($session->document && $session->document->isAccessibleTo($request->user()), 404);
 
-        if ($session->document->questions()->count() < 5) {
-            $processor = app(\App\Services\AI\DocumentAiProcessor::class);
-            $aiData = $processor->processWithHeuristics($session->document->body, $session->document->title, $session->document->category);
-            foreach ($aiData['questions'] as $qData) {
+        // Hanya untuk bacaan lama yang belum punya pertanyaan sama sekali; pertanyaan yang ada tidak pernah ditimpa.
+        if ($session->document->questions()->doesntExist()) {
+            $questions = app(\App\Services\AI\DocumentAiProcessor::class)
+                ->generateHeuristicSocraticQuestions($session->document->body, $session->document->title, $session->document->category);
+            foreach ($questions as $qData) {
                 $session->document->questions()->updateOrCreate(
                     ['sequence' => $qData['sequence']],
                     [
@@ -138,7 +142,7 @@ class ChallengeController extends Controller
             [
                 'answer_text' => $answerText,
                 'score' => $evaluation->score,
-                'understanding_level' => $evaluation->understandingLevel,
+                'understanding_level' => \Illuminate\Support\Str::limit($evaluation->understandingLevel, 50, ''),
                 'evaluation' => $evaluation->toArray(),
                 'evaluated_at' => now(),
                 'answered_at' => now(),
@@ -215,12 +219,6 @@ class ChallengeController extends Controller
 
     private function isDemoStudent(?User $user): bool
     {
-        if (! $user || $user->role !== 'student') {
-            return false;
-        }
-
-        $demoEmail = (string) config('auth.demo_accounts.student', 'siswa.demo@socratesread.id');
-
-        return strcasecmp($user->email, $demoEmail) === 0;
+        return $user !== null && $user->role === 'student' && $user->isDemoAccount();
     }
 }

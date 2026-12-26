@@ -177,13 +177,17 @@ class QuizController extends Controller
         if ($attempt) {
             $isLocked = true;
             $effectiveCount = $attempt->total_questions ?: $targetCount;
-            app(\App\Services\AI\DocumentAiProcessor::class)
-                ->ensureQuizQuestionsForDocument($document, $effectiveCount);
             $quizQuestions = $document->quizQuestions()->orderBy('sequence')->take($effectiveCount)->get();
         } else {
-            app(\App\Services\AI\DocumentAiProcessor::class)
-                ->ensureQuizQuestionsForDocument($document, $targetCount);
+            // Halaman siswa tidak pernah memanggil AI; soal cadangan hanya dibuat bila bacaan belum punya soal sama sekali.
+            if ($document->quizQuestions()->doesntExist()) {
+                app(\App\Services\AI\DocumentAiProcessor::class)
+                    ->ensureQuizQuestionsForDocument($document, $targetCount, allowAi: false);
+            }
             $quizQuestions = $document->quizQuestions()->orderBy('sequence')->take($targetCount)->get();
+            if ($quizQuestions->isEmpty()) {
+                return redirect()->route('quiz.index')->with('notice', 'Kuis untuk materi ini belum siap. Beri tahu gurumu.');
+            }
 
             // Find or create in-progress attempt
             $attempt = StudentQuizAttempt::query()->firstOrCreate([
@@ -291,8 +295,9 @@ class QuizController extends Controller
 
         $isLate = $attempt->isPastDeadline();
 
-        $targetCount = min(50, max(5, (int) ($attempt->document->quiz_question_count ?: 10)));
-        $quizQuestions = $attempt->document->quizQuestions()->orderBy('sequence')->take($targetCount)->get();
+        // Jumlah soal mengikuti yang dilihat siswa, walau guru mengubah pengaturan di tengah pengerjaan.
+        $questionCount = $attempt->total_questions ?: min(50, max(5, (int) ($attempt->document->quiz_question_count ?: 10)));
+        $quizQuestions = $attempt->document->quizQuestions()->orderBy('sequence')->take($questionCount)->get();
         $total = $quizQuestions->count();
         $submittedAnswers = $isLate ? ($attempt->answers ?? []) : $data['answers'];
 
@@ -386,12 +391,6 @@ class QuizController extends Controller
 
     private function isDemoStudent(?User $user): bool
     {
-        if (! $user || $user->role !== 'student') {
-            return false;
-        }
-
-        $demoEmail = (string) config('auth.demo_accounts.student', 'siswa.demo@socratesread.id');
-
-        return strcasecmp($user->email, $demoEmail) === 0;
+        return $user !== null && $user->role === 'student' && $user->isDemoAccount();
     }
 }

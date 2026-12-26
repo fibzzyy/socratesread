@@ -398,7 +398,7 @@ TEXT;
         $this->assertNull($unrelatedTc, 'Unrelated LHO should not trigger wayang or kebahasaan structured challenges');
     }
 
-    public function test_sparse_slide_outline_is_automatically_expanded_into_structured_reading_with_diverse_questions(): void
+    public function test_sparse_slide_outline_keeps_the_teachers_own_text_without_ai(): void
     {
         $mockModel = Mockery::mock(LanguageModel::class);
         $mockModel->shouldReceive('isConfigured')->andReturn(false);
@@ -417,12 +417,11 @@ TEXT;
 
         $result = $processor->process($sparseSlideText, 'pkn', 'BAHASA INDONESIA');
 
-        // Harus dielaborasi menjadi teks komprehensif berbobot akademis (> 250 kata / > 1000 karakter)
-        $this->assertGreaterThan(200, str_word_count($result['cleaned_body']));
-        $this->assertGreaterThan(1000, mb_strlen($result['cleaned_body']));
-        $this->assertStringContainsString('TUJUAN PEMBELAJARAN', $result['cleaned_body']);
+        // Tanpa AI, teks guru dipakai apa adanya; sistem tidak boleh menambah fakta sendiri.
+        $this->assertArrayNotHasKey('is_ai_expanded', $result);
+        $this->assertLessThan(120, str_word_count($result['cleaned_body']));
+        $this->assertStringNotContainsString('Tabrani', $result['cleaned_body']);
         $this->assertStringContainsString('18 Agustus 1945', $result['cleaned_body']);
-        $this->assertStringNotContainsString('aperofublic.com', $result['cleaned_body']);
 
         // Excerpt harus informatif dan bukan pertanyaan retoris
         $this->assertNotEmpty($result['excerpt']);

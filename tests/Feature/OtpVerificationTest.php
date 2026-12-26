@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Mail\VerifyEmailOtpMail;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
@@ -18,9 +19,8 @@ class OtpVerificationTest extends TestCase
             'email' => 'verif@example.test',
             'role' => 'student',
             'email_verified_at' => null,
-            'otp_code' => '123456',
-            'otp_expires_at' => now()->addMinutes(15),
         ]);
+        $this->giveOtp($user, '123456');
 
         $this->withSession(['pending_user_id' => $user->id])
             ->post(route('verification.otp.submit'), [
@@ -39,9 +39,8 @@ class OtpVerificationTest extends TestCase
             'email' => 'verif2@example.test',
             'role' => 'student',
             'email_verified_at' => null,
-            'otp_code' => '123456',
-            'otp_expires_at' => now()->addMinutes(15),
         ]);
+        $this->giveOtp($user, '123456');
 
         $this->withSession(['pending_user_id' => $user->id])
             ->post(route('verification.otp.submit'), [
@@ -61,15 +60,15 @@ class OtpVerificationTest extends TestCase
             'email' => 'resend@example.test',
             'role' => 'student',
             'email_verified_at' => null,
-            'otp_code' => '111111',
-            'otp_expires_at' => now()->addMinutes(15),
         ]);
+        $this->giveOtp($user, '111111');
 
         $this->withSession(['pending_user_id' => $user->id])
             ->post(route('verification.otp.resend'))
             ->assertSessionHas('status');
 
-        $this->assertNotEquals('111111', $user->fresh()->otp_code);
+        $this->assertFalse($user->fresh()->otpMatches('111111'));
+        Mail::assertSent(VerifyEmailOtpMail::class, fn ($mail) => $user->fresh()->otpMatches($mail->otp));
     }
 
     public function test_unverified_user_can_reregister_without_unique_email_error(): void
@@ -92,6 +91,8 @@ class OtpVerificationTest extends TestCase
             'entry_grade' => 10,
             'password' => 'password123',
             'password_confirmation' => 'password123',
+            'terms' => '1',
+            'guardian_consent' => '1',
         ])->assertRedirect(route('verification.otp'));
 
         $this->assertDatabaseHas('users', [

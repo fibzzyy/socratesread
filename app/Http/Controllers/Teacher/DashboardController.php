@@ -17,7 +17,7 @@ class DashboardController extends Controller
             ->where('teacher_classes.teacher_id', $teacherId)
             ->where('enrolled_users.role', 'student')
             ->select('classroom_memberships.student_id');
-        $documents = DB::table('documents')->where('uploaded_by', $teacherId);
+        $documents = DB::table('documents')->where('uploaded_by', $teacherId)->whereNull('deleted_at');
         $totals = DB::table('reading_sessions')
             ->join('documents', 'documents.id', '=', 'reading_sessions.document_id')
             ->where('documents.uploaded_by', $teacherId)
